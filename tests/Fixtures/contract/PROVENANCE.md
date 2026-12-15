@@ -9,7 +9,7 @@ there.
 |---|---|
 | Source repository | `Hackney-Enterprises-Inc/tmesis` (private) |
 | Tag | `v0.12.0` |
-| Commit | `5fe581ac456fa5e255495d787a085491d9a9a9b9` |
+| Commit | `947772f8080ba61a227c5d067da84f5de9d9968c` |
 | Copied on | 2026-12-15 |
 
 The header rows and the table below are written by `bin/repin` from the checkout's git
@@ -269,21 +269,21 @@ family, `JobEdit` and its two parts, `LastAttempt`, `RelayLastSession`),
 role templates and `MD5SUMS` did not move. This matches the tmesis handover for the
 package (thirteen files, the same list).
 
-**The v0.12.0 repin (2026-12-15, before the tag).** `bin/repin --tag v0.12.0` from the
-release branch, whose HEAD (`5fe581ac456fa5e255495d787a085491d9a9a9b9`) carried no tag yet,
-so the Tag row records the future tag and the Commit row names the branch commit the bytes
-were copied from. Four artifacts moved and none arrived (98 rows, 96 copied files, four
-role templates, 45 schemas, 40 examples, unchanged): `openapi.json` (md5
-`ce1c3463e93c69700e98c63654d88579`, was `2fa511dd95928695ac472828a0b4a44a`; the one change
+**The v0.12.0 repin (2026-12-15, re-run at the tag).** `bin/repin --tag v0.12.0` from a
+checkout at the `v0.12.0` tag, whose HEAD (`947772f8080ba61a227c5d067da84f5de9d9968c`) is
+the commit the tag names, so the Tag row and the Commit row agree. Four artifacts moved and
+none arrived (98 rows, 96 copied files, four role templates, 45 schemas, 40 examples,
+unchanged): `openapi.json` (md5 `ce1c3463e93c69700e98c63654d88579`, was
+`2fa511dd95928695ac472828a0b4a44a`; the one change
 is the optional nullable `TranscriptOpts.keyterms`, an array of strings the node orders and
 de-duplicates), `caption.session_ended.schema.json` (the `provider_request_id` description
 only), the origin role template (`config.origin.yml`, md5 `9550ee8d42728ba4c6df5a787fe8a26e`;
 four comment lines and a commented `# captions_default: on` beside `provider: none`, which
 parses to nothing) and its `MD5SUMS`. `test/vectors/` did not move. tmesis `0.12.0` itself
-changes no contract; the release branch advanced twice more (docs and internal commits)
-after the delta was measured, so the artifacts, not the commit, are what the table verifies.
-Every sha256 row is re-checked and this paragraph updated when `bin/repin` is run again
-from a checkout at the `v0.12.0` tag; the package release must not run ahead of that tag.
+changes no contract. The first run was taken from the release branch before the tag
+(`5fe581ac`), which had advanced past the delta after it was measured; this run at the tag
+reproduced every sha256 row, so the table verifies the tag. The package release must not
+run ahead of that tag.
 
 **The freeze, for the record.** Tmesis froze the v1 contract on 2026-09-11 (`docs/API.md`
 and `docs/WEBHOOKS.md` headers); the rc2 pin was verified byte-identical to the freeze

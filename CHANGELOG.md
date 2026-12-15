@@ -17,7 +17,7 @@ role templates) and `test/vectors/` did not move. Every contract change is addit
 new request field is optional and the caption change is a description, so a package pinned
 to `v0.10.0` keeps decoding every `v0.12.0` payload. tmesis `0.12.0` itself changes no
 contract; its managed relay API routes and webhook `capture` fields are groundwork only and
-are not switched on. Pinned to the tmesis `v0.12.0` tag once it exists.
+are not switched on. Pinned to the tmesis `v0.12.0` tag (`947772f`).
 
 **Back up before upgrading.** tmesis `0.12.0` carries journal migration `0036`, and
 `v0.11.1` refuses to start once it is applied. Store the `U4` backup set outside the live
