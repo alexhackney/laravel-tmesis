@@ -101,7 +101,7 @@
           "description": "The STT provider: deepgram or self_hosted."
         },
         "provider_request_id": {
-          "description": "The provider's id for the socket that closed; null when it never reported one.",
+          "description": "The provider's masked request ID in the end snapshot comes from the ending session's latest opened socket. If the session opened none, it comes from the newest earlier opened socket in the same stint. The value is null when the selected socket has not reported an ID or no socket qualifies. A self-hosted socket counts as opened after its first answer, and its ID is minted by the node (sh- plus 12 hex), so it cannot be matched against provider logs. For a node-detected stalled end or a provider switch the snapshot is best effort: for a stall the reading is taken once the close is scheduled, and for a provider switch before the close. The bounded close can reveal or change the final ID after emission, so the webhook and timeline row can carry null or an earlier ID.",
           "oneOf": [
             {
               "type": "string"

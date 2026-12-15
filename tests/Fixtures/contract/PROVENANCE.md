@@ -8,9 +8,9 @@ there.
 | | |
 |---|---|
 | Source repository | `Hackney-Enterprises-Inc/tmesis` (private) |
-| Tag | `v0.10.0` |
-| Commit | `c0898cbb05740b5ac7089acbef631d73c8333b05` |
-| Copied on | 2026-11-09 |
+| Tag | `v0.12.0` |
+| Commit | `5fe581ac456fa5e255495d787a085491d9a9a9b9` |
+| Copied on | 2026-12-15 |
 
 The header rows and the table below are written by `bin/repin` from the checkout's git
 state (the Commit row is `HEAD`, the Tag row is `HEAD`'s exact tag or the `--tag` given
@@ -269,6 +269,22 @@ family, `JobEdit` and its two parts, `LastAttempt`, `RelayLastSession`),
 role templates and `MD5SUMS` did not move. This matches the tmesis handover for the
 package (thirteen files, the same list).
 
+**The v0.12.0 repin (2026-12-15, before the tag).** `bin/repin --tag v0.12.0` from the
+release branch, whose HEAD (`5fe581ac456fa5e255495d787a085491d9a9a9b9`) carried no tag yet,
+so the Tag row records the future tag and the Commit row names the branch commit the bytes
+were copied from. Four artifacts moved and none arrived (98 rows, 96 copied files, four
+role templates, 45 schemas, 40 examples, unchanged): `openapi.json` (md5
+`ce1c3463e93c69700e98c63654d88579`, was `2fa511dd95928695ac472828a0b4a44a`; the one change
+is the optional nullable `TranscriptOpts.keyterms`, an array of strings the node orders and
+de-duplicates), `caption.session_ended.schema.json` (the `provider_request_id` description
+only), the origin role template (`config.origin.yml`, md5 `9550ee8d42728ba4c6df5a787fe8a26e`;
+four comment lines and a commented `# captions_default: on` beside `provider: none`, which
+parses to nothing) and its `MD5SUMS`. `test/vectors/` did not move. tmesis `0.12.0` itself
+changes no contract; the release branch advanced twice more (docs and internal commits)
+after the delta was measured, so the artifacts, not the commit, are what the table verifies.
+Every sha256 row is re-checked and this paragraph updated when `bin/repin` is run again
+from a checkout at the `v0.12.0` tag; the package release must not run ahead of that tag.
+
 **The freeze, for the record.** Tmesis froze the v1 contract on 2026-09-11 (`docs/API.md`
 and `docs/WEBHOOKS.md` headers); the rc2 pin was verified byte-identical to the freeze
 at tmesis `main` `79b46cd` on 2026-09-13. Inside v1 every change is additive by policy,
@@ -365,11 +381,11 @@ a16887e2a049da4294da89029cd586ee0bc50f9d7661a3a443f90a87badf244e  docs/contract/
 628ab73de900be0f26212068256437a2d46f414b566fb0a464ed5fb6d6fbacea  docs/contract/examples/transfer.authorization_required.json
 68975799158bab647951cae5714833a0092ffdde291bc3a222c23516201060f9  docs/contract/examples/transfer.completed.json
 45a40568111a192e3c69b41daca7f9de8751c81df86e85c728db7e4610a96e0f  docs/contract/examples/transfer.failed.json
-36595bdd6ea4aa64b79fb56a45f3422a3e52a1fd2a28591dbd89a1801289f8b6  docs/contract/openapi.json
+5a9b7f979d6f9bc0a1e10fbf1ded3765adaf03f3fda3496b58de63b23104fb30  docs/contract/openapi.json
 3d813ceff1ad8b872e593c8dd3ea9b0ac2f76319b3edbcb794c07ad1258587c0  docs/contract/schemas/artifact.deleted.schema.json
 a9e16990223be67c9891f1897db4b91fc56402922ef735bae39b7aacf5bd38f0  docs/contract/schemas/artifact.finalized.schema.json
 90eab6733b29799d2b7bb17bc6a1e580b7c4d1b5605db0a3faaa46c9d3a4fb6f  docs/contract/schemas/artifact.released.schema.json
-5e01f87bdc32b992ae5eb0b47fdcfaa372aba27d3d2dbfee81e327ec87dc1a97  docs/contract/schemas/caption.session_ended.schema.json
+39fde2306b55a86a749bd34dba93315b0b69ef12d3a6d776bb82735363bdc19b  docs/contract/schemas/caption.session_ended.schema.json
 1ad5a1df995540f8935819b23c85b16f2e278a1cfb2307de57aad5ca6f4397a3  docs/contract/schemas/caption.session_started.schema.json
 70826800c1e16e1e2af6c7fb3fcc0549c975347810dc1345a265368c9a1a4cb5  docs/contract/schemas/fleet.enroll.request.schema.json
 ff5e116e21684c3e2500fd729bc67a750f0893e812340ee56e1611b0dd1a4b84  docs/contract/schemas/fleet.enroll.response.schema.json
@@ -411,9 +427,9 @@ f0c554afb6f2fbc25c80a035b56af45b6af37e054c3a04675b0033cc6bc537c5  docs/contract/
 4f59d1e944b45c5a11c76a591a8b97190db5691df7333af4a074c49db165c988  docs/contract/schemas/transfer.authorization_required.schema.json
 3b5dcbbd9c2a0c667f9c2a8981daa3f47ece96e377ef6486fb72a08e19a3e9b2  docs/contract/schemas/transfer.completed.schema.json
 387b4983079f2c814693cb86c7f7d4b703680a9210d2d7d80abe4d96362209c2  docs/contract/schemas/transfer.failed.schema.json
-a4faafc2a3823d71d02c20142ccfe6be49d6337d147bd4369c172a9547826210  docs/contract/templates/MD5SUMS
+abb72f12f43c19d9225c2f04f33954baac64bfde836f29d7cc3b023e707c137d  docs/contract/templates/MD5SUMS
 03db3a73872f459cdbf747e2bd5560f6cb45618cd61b0a290d837448748ca107  docs/contract/templates/config.edge.yml
-ebcf8da218cf9ec599da81421ec995e161fda7b955e76b2df38301da390212d7  docs/contract/templates/config.origin.yml
+6b19ce8d1b0395d4e8ff2cac1a99bdc648a0ddae53e6d83ff50b268da664ec3c  docs/contract/templates/config.origin.yml
 c1fd5fe5e1eecadce005b006d8c72e7c0579189bef69ecc86edde60586565a18  docs/contract/templates/config.standalone.yml
 ca1d6fab4cd65b16d7e84153dbd32e4fc45aaf29f1bad93db51c10c601819fb3  docs/contract/templates/config.transcoder.yml
 6908fff7fed6c6cb41680c0f8853b146e7b6e18d8fbdddf31782c3d07ef77081  test/vectors/fleet.json
