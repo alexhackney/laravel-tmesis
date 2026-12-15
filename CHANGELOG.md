@@ -5,6 +5,50 @@ All notable changes to `alexhackney/laravel-tmesis` are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.12.0] - 2026-12-15
+
+The tmesis `v0.12.0` contract (the accumulated `v0.10.0` to `v0.12.0` delta; openapi md5
+`ce1c3463e93c69700e98c63654d88579`, was `2fa511dd95928695ac472828a0b4a44a`). Four contract
+files moved and none arrived: `openapi.json` (the optional `TranscriptOpts.keyterms`), the
+`caption.session_ended` schema (a `provider_request_id` description only), the origin role
+template (a commented `captions_default` and its comment block) and its `MD5SUMS`. The
+counts are unchanged (98 provenance rows, 96 copied files, 45 schemas, 40 examples, four
+role templates) and `test/vectors/` did not move. Every contract change is additive: the
+new request field is optional and the caption change is a description, so a package pinned
+to `v0.10.0` keeps decoding every `v0.12.0` payload. tmesis `0.12.0` itself changes no
+contract; its managed relay API routes and webhook `capture` fields are groundwork only and
+are not switched on. Pinned to the tmesis `v0.12.0` tag once it exists.
+
+**Back up before upgrading.** tmesis `0.12.0` carries journal migration `0036`, and
+`v0.11.1` refuses to start once it is applied. Store the `U4` backup set outside the live
+data directory and run the documented `U0` to `U6` upgrade and `R0` to `R10` rollback
+runbook (`docs/DEPLOY.md` 6 and 6.7) between shows before the first start.
+
+### Added
+
+- Transcripts: `TranscriptOpts::make()` takes an optional `keyterms` list and
+  `TranscriptOpts::keyterms()` reads it back. The list is checked with `Support\Keyterms`
+  (at most 100 terms, each 1 to 50 characters after trimming, no control characters) and
+  stored the way the node stores it: every term trimmed, case-insensitive duplicates
+  removed keeping the first spelling, the order kept. Omitted, null and `[]` all mean
+  none. Unlike the stream captions keyterms, which are stored as given, `keyterms()`
+  returns the normalised list the node is sent.
+
+### Changed
+
+- Caption docblocks mirror the `v0.11.1` semantics:
+  `CaptionSessionEnded::providerRequestId()` names the ending session's own socket or the
+  newest earlier one in the stint and is null when none named itself, and
+  `CaptionSessionStarted::providerRequestId()` no longer names a self-hosted client that
+  never answered.
+- Transcode jobs: cues are at most 84 characters and 7 s (one unbreakable word over a bound
+  stands alone) and a re-run of a job may renumber `seq`; a batch HTTP 400 and an
+  active-provider keyterms refusal are not retryable; a keyterms failure at the provider
+  withholds the provider's error text. See [Transcode jobs](docs/transcode-jobs.md).
+- Enrolling nodes: the origin role template carries a commented `captions_default: on`
+  beside `provider: none`, a per-stream hint that parses to nothing. See
+  [Enrolling nodes](docs/enrollment.md).
+
 ## [0.10.0] - 2026-11-09
 
 The tmesis `v0.10.0` contract (a MINOR: additions only; openapi md5

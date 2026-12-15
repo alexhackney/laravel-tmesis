@@ -30,7 +30,7 @@ pest()->group('schemas-responses');
  * value as the PROVENANCE.md Tag row (decision D9); the tag string is written last,
  * together with the other tag sites, once tmesis has tagged.
  */
-const INVENTORY_MEASURED_AT = 'v0.10.0';
+const INVENTORY_MEASURED_AT = 'v0.12.0';
 
 /**
  * Schema `$defs` whose class does not carry the `$def`'s name.
@@ -519,7 +519,7 @@ it('models every schema $def, or declares it pending with the tag it was measure
     // enum changes are properties, not $defs.
     expect(TIER_TWO_PENDING)->toBe(['StreamLease'])
         ->and(schemaDefs())->toHaveCount(80)
-        ->and(INVENTORY_MEASURED_AT)->toBe('v0.10.0');
+        ->and(INVENTORY_MEASURED_AT)->toBe('v0.12.0');
 });
 
 it('names a $def emitter only for a $def the schemas declare, with a written reason', function (): void {

@@ -26,6 +26,15 @@ use AlexHackney\Tmesis\Keys\SessionEpoch;
  * `v0.9.3` a reconnect, a rotation or a re-anchor fires NO `caption.session_started`:
  * sockets(), reconnects() and rotations() are where a receiver counts them.
  *
+ * `providerRequestId()` is the masked provider id of the caption session's latest
+ * opened socket, or of the newest earlier socket in the same stint when the latest
+ * opened none; null when none qualifies or the provider never reported one. A
+ * `self_hosted` socket counts once the sidecar has answered on it and its id is the
+ * node-minted `sh-` plus 12 hex characters, not a provider log id. Stall and
+ * provider-switch closes are best effort. A bounded close can reveal or change the
+ * final id after the event was emitted, so the webhook and the timeline may show null
+ * or an earlier id.
+ *
  * Since tmesis `v0.9.4` every end has a `caption.session_started` for the same caption
  * session before it, on every path, so a receiver matching ends to starts always finds
  * the start (`CaptionSessionStarted::providerRequestId()` may be null on it).
@@ -146,7 +155,13 @@ class CaptionSessionEnded extends TmesisWebhookReceived
     }
 
     /**
-     * The provider's id for the socket that closed. Null when it never reported one.
+     * The masked provider id of the caption session's latest opened socket, or of the
+     * newest earlier socket in the same stint when the latest opened none; null when
+     * none qualifies or the provider never reported one. A `self_hosted` socket counts
+     * once the sidecar has answered on it and its id is the node-minted `sh-` plus 12
+     * hex characters, not a provider log id. Stall and provider-switch closes are best
+     * effort. A bounded close can reveal or change the final id after the event was
+     * emitted, so the webhook and the timeline may show null or an earlier id.
      */
     public function providerRequestId(): ?string
     {

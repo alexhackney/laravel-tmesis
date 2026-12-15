@@ -848,6 +848,26 @@ it('is strict: every request component refuses a field it does not name', functi
             ->and($validator->isValid((object) ((array) $minimal + ['encryption' => ['mode' => 'aes']]), '/components/schemas/'.$name))->toBeFalse("{$name} accepted an unknown field.");
     }
 
+    // tmesis v0.12.0: the focused probes for TranscriptOpts::keyterms, the one field
+    // the request contract gained. Omitted, null and [] all mean none and validate;
+    // a scalar and a non-string item are refused. The description-only grammar (at
+    // most 100 terms, each 1 to 50 characters) is not carried by JSON Schema and the
+    // package enforces it in code, so it is not asserted here.
+    $transcript = '/components/schemas/TranscriptOpts';
+    $keytermsBody = static fn (mixed $keyterms) => json_decode((string) json_encode([
+        'provider' => 'deepgram',
+        'language' => 'en',
+        'formats' => ['vtt', 'json'],
+        'keyterms' => $keyterms,
+    ]), false);
+
+    expect($validator->isValid(json_decode((string) json_encode(['provider' => 'deepgram']), false), $transcript))->toBeTrue('A body without keyterms validates.')
+        ->and($validator->isValid($keytermsBody(null), $transcript))->toBeTrue('keyterms null validates.')
+        ->and($validator->isValid($keytermsBody([]), $transcript))->toBeTrue('keyterms [] validates.')
+        ->and($validator->isValid($keytermsBody(['Tmesis']), $transcript))->toBeTrue('a string list validates.')
+        ->and($validator->isValid($keytermsBody('Tmesis'), $transcript))->toBeFalse('a scalar keyterms is refused.')
+        ->and($validator->isValid($keytermsBody([1]), $transcript))->toBeFalse('a list with a non-string item is refused.');
+
     // Nested: an unknown key under the builder's own nested objects.
     $body = json_decode((string) json_encode(representativeSpec()->toArray()), false);
     $body->captions->translate = true;
@@ -960,7 +980,9 @@ function representativeJob(): Spec
         ->audio(AudioOpts::make('opus', 96))
         ->thumbnails(ThumbnailOpts::make(5, 320, 12, [0, 12.5], [50], 3))
         ->mp4(MP4Opts::make(['1080p', '720p']))
-        ->transcript(TranscriptOpts::make('deepgram', 'en', ['vtt', 'json']));
+        // tmesis v0.12.0: keyterms, the optional string list the node orders and
+        // de-duplicates; the representative body carries one.
+        ->transcript(TranscriptOpts::make('deepgram', 'en', ['vtt', 'json'], ['Tmesis', 'HLS']));
 }
 
 function representativeEdit(): MediaEditRequest

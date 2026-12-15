@@ -13,6 +13,7 @@ use AlexHackney\Tmesis\Data\Jobs\Spec;
 use AlexHackney\Tmesis\Data\Jobs\ThumbnailOpts;
 use AlexHackney\Tmesis\Data\Jobs\TranscriptOpts;
 use AlexHackney\Tmesis\Exceptions\InvalidConfigurationException;
+use AlexHackney\Tmesis\Support\Keyterms;
 use AlexHackney\Tmesis\Tests\Contract\Support\SchemaValidator;
 
 const SPEC_PRESIGNED = 'https://uploads.example.net/abc.mov?X-Amz-Credential=AKIAEXAMPLE&X-Amz-Signature=deadbeefsig';
@@ -124,11 +125,46 @@ it('renders only what was set on each option object, and omits an empty one', fu
         ->and($body['transcript'])->toBe(['language' => 'es']);
 });
 
+it('normalises and renders transcript keyterms only when set', function (): void {
+    $opts = TranscriptOpts::make('deepgram', 'en', null, [' Laravel ', 'laravel', 'hls']);
+
+    expect($opts->keyterms())->toBe(['Laravel', 'hls'])
+        ->and($opts->toArray()['keyterms'])->toBe(['Laravel', 'hls'])
+        ->and(TranscriptOpts::make()->toArray())->not->toHaveKey('keyterms')
+        ->and(TranscriptOpts::make(keyterms: null)->toArray())->not->toHaveKey('keyterms')
+        ->and(TranscriptOpts::make(keyterms: [])->toArray()['keyterms'])->toBe([]);
+
+    $refusals = [
+        'more than 100 terms' => array_map(static fn (int $i): string => "term-{$i}", range(1, 101)),
+        'a term over 50 characters after trimming' => [' '.str_repeat('a', 51).' '],
+        'an empty string' => [''],
+        'a non-string item' => [42],
+    ];
+
+    foreach ($refusals as $label => $terms) {
+        $message = null;
+
+        try {
+            TranscriptOpts::make(keyterms: $terms);
+        } catch (InvalidConfigurationException $e) {
+            $message = $e->getMessage();
+        }
+
+        expect($message, $label)->not->toBeNull()
+            ->and($message)->toContain('[transcript.keyterms]')
+            ->and($message)->toContain(Keyterms::RULE);
+    }
+
+    $hundred = array_map(static fn (int $i): string => "term-{$i}", range(1, 100));
+
+    expect(TranscriptOpts::make(keyterms: $hundred)->keyterms())->toBe($hundred);
+});
+
 it('reads back every option it was given', function (): void {
     $thumbs = ThumbnailOpts::make(2.5, 640, 10, [1, 2], [50.0], 4);
     $audio = AudioOpts::make('mp3', 192);
     $mp4 = MP4Opts::make(['1080p']);
-    $transcript = TranscriptOpts::make('deepgram', 'en', ['vtt', 'vtt', 'srt']);
+    $transcript = TranscriptOpts::make('deepgram', 'en', ['vtt', 'vtt', 'srt'], [' Laravel ', 'laravel', 'hls']);
 
     expect([$thumbs->intervalSeconds(), $thumbs->width(), $thumbs->count(), $thumbs->atSeconds(), $thumbs->atPercent(), $thumbs->randomCount()])
         ->toBe([2.5, 640, 10, [1.0, 2.0], [50.0], 4])
@@ -136,7 +172,8 @@ it('reads back every option it was given', function (): void {
         ->and([$audio->format(), $audio->bitrateKbps()])->toBe(['mp3', 192])
         ->and($mp4->rungs())->toBe(['1080p'])
         ->and($mp4->toArray())->toBe(['rungs' => ['1080p']])
-        ->and([$transcript->provider(), $transcript->language(), $transcript->formats()])->toBe(['deepgram', 'en', ['vtt', 'srt']]);
+        ->and([$transcript->provider(), $transcript->language(), $transcript->formats()])->toBe(['deepgram', 'en', ['vtt', 'srt']])
+        ->and($transcript->keyterms())->toBe(['Laravel', 'hls']);
 });
 
 it('builds each target with the location field its output takes', function (): void {
