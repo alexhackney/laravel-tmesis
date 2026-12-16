@@ -31,10 +31,10 @@ What you get:
 
 ## Versioning
 
-**Pinned to Tmesis `v0.10.0`** (the tag; the commit is in
+**Pinned to Tmesis `v0.12.0`** (the tag; the commit is in
 `tests/Fixtures/contract/PROVENANCE.md`). A package release carries the same version
-string as the tmesis release whose contract it carries, so `v0.10.0` of this package is
-the tmesis `v0.10.0` contract. A package-only change (a fix, a test leg, fixtures) takes
+string as the tmesis release whose contract it carries, so `v0.12.0` of this package is
+the tmesis `v0.12.0` contract. A package-only change (a fix, a test leg, fixtures) takes
 the next PATCH on the line it carries.
 
 Inside tmesis v1 every contract change is additive by policy and the package tolerates
@@ -114,7 +114,7 @@ Event::listen(StreamLive::class, function (StreamLive $event): void {
 | [Reading from a node](docs/reading.md) | Health, streams, stats, transcripts. |
 | [Provisioning and lifecycle writes](docs/writes.md) | Streams, relays, recordings, preview grants and markers. |
 | [Artifacts](docs/artifacts.md) | Routing, releasing, masters, signed transfers. |
-| [Transcode jobs](docs/transcode-jobs.md) | VOD jobs and pausing them. |
+| [Transcode jobs](docs/transcode-jobs.md) | VOD jobs, transcript output and keyterms, pausing them. |
 | [Hooks](docs/hooks.md) | The publish veto and the keyterms hook. |
 | [Receiving webhooks](docs/webhooks.md) | Events, ordering, middleware, the delivery store. |
 | [Testing your app](docs/testing.md) | `FakeTmesis` and the testing doubles. |

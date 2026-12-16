@@ -192,6 +192,15 @@ gained the `transcription` batch and fallback keys at `v0.9.3`; the others did n
 | `delivery.origin.domain`, `preview.ice.public_ips` | no | yes | yes | no |
 | `transcription.*`, `preview.access` | no | yes | no | no |
 
+The origin template also carries a commented `# captions_default: on` beside
+`transcription.provider: none` (tmesis `v0.11.0`). It is a COMMENT: it parses to nothing,
+so the shipped file still loads beside `provider: none` and the default `off` applies. It
+is a hint for a hand edit, not a path `values()` sets: `transcription.captions_default`
+is the per-stream default a stream's own `captions.enabled` overrides, and load refuses
+`on` beside `provider: none` or a passthrough node (an empty `encode.default_ladder`), so
+uncomment it only after setting a provider. Deepgram bills the whole session, silence
+included, for every stream it turns on.
+
 - **A fact is never dropped.** A path the role's template does not carry is refused
   by name (`transcription.keyterms_hook.url` on an edge, a typo), and so is a
   `placeholders()` name no document uses: a v0.7-shaped facts class

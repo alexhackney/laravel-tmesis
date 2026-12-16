@@ -97,6 +97,66 @@ you re-planned with `replaceJobTransferPlan()`. `cancelTranscodeJob()` supersede
 job's plans and discards its held generations, but a FINALIZED one still waits for a
 release like any other.
 
+## The transcript output
+
+`JobTarget::transcript()` writes `transcript.vtt`, `transcript.srt` and `transcript.json`
+under its prefix (all three names are reserved there, whatever `formats` asks for). The
+node transcribes through its BATCH provider, so `TranscriptOpts`'s `provider` must equal
+the node's `transcription.batch_provider`; omitted, `language` follows
+`transcription.language` and `formats` is all three.
+
+```php
+use AlexHackney\Tmesis\Data\Jobs\JobSource;
+use AlexHackney\Tmesis\Data\Jobs\JobTarget;
+use AlexHackney\Tmesis\Data\Jobs\Spec;
+use AlexHackney\Tmesis\Data\Jobs\TranscriptOpts;
+
+$job = Spec::make(JobSource::destinationRef('media', 'uploads/abc.mov'), idempotencyKey: $request->id)
+    ->ladder('vod-1080p')
+    ->target(
+        JobTarget::hlsLadder('media', 'videos/941'),
+        JobTarget::transcript('media', 'videos/941/captions'),
+    )
+    ->transcript(TranscriptOpts::make('deepgram', 'en', ['vtt', 'json']))
+    ->callbackUrl(route('tmesis.webhooks.receive'));
+```
+
+`TranscriptOpts::keyterms()` is the optional vocabulary the batch provider is told to
+favour (fighter names, the promotion, the venue, the city), the same idea as a stream's
+`captions.keyterms`:
+
+```php
+$opts = TranscriptOpts::make('deepgram', 'en', ['vtt', 'json'], ['Hector Rodriguez', 'UFC', 'hector rodriguez']);
+
+$opts->keyterms();   // ['Hector Rodriguez', 'UFC']: trimmed, the case-insensitive duplicate dropped, first spelling kept
+```
+
+- The field is optional: at most 100 terms, each 1 to 50 characters after trimming, no
+  control characters. A list that breaks a rule is refused with
+  `InvalidConfigurationException` naming `transcript.keyterms`.
+- Omitted, `null` and `[]` all mean none.
+- `keyterms()` returns the NORMALISED list (each term trimmed, case-insensitive duplicates
+  removed keeping the first spelling, the order kept), and the provider is told the list
+  in that order. A stream's `captions.keyterms` is instead sent as given and normalised by
+  the node (`StreamRecord::captions()->keyterms()` reads back the node's list).
+- **Cues are capped** (tmesis `v0.11.0`): every cue, in the transcript files and in an
+  `hls_ladder` caption rendition alike, is at most 84 characters and 7 seconds. A
+  provider's longer utterance is cut between words, and only a single unbreakable word
+  over a bound stands alone; a re-run of the job may number its cues (`seq`) differently.
+- **At acceptance, keyterms are validated up front.** An invalid list is a
+  `422 validation_failed` on `transcript.keyterms`; a Deepgram batch node also refuses a
+  normalised list over its conservatively estimated ~500-token cap with the same `422`,
+  while a self-hosted batch node accepts a valid list and sends the whole terms up to its
+  220-byte prompt bound, logging the term count and up to five omitted terms.
+- **At run time, a batch HTTP `400` and a keyterms refusal by the provider in force are
+  not retryable.** The list is rechecked against the provider in force: a list over that
+  provider's cap, or one that no longer passes the rules, fails the `transcript` output
+  with `transcribe_failed`, `retryable: false`, before any provider request, and is not
+  silently trimmed to fit at that point.
+- **A keyterms provider failure withholds the provider's error text.** When a provider
+  refuses a request that carried keyterms, the output's error message names only the
+  reason, the HTTP status and the term count, because the response text may quote a term.
+
 ## Cutting a clip (media edits)
 
 > **Experimental in tmesis `v0.10.0`.** The shapes here are stable; the node's behaviour is

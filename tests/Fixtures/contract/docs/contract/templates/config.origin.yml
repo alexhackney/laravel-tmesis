@@ -128,6 +128,11 @@ recording:
 # refused at load.
 transcription:
   provider: none
+  # Uncomment to caption every stream by default (a stream's own captions.enabled
+  # still wins). Deepgram bills the whole session, silence included, for every stream
+  # this turns on. Load refuses on beside provider none or a passthrough node (an empty
+  # encode.default_ladder), so set a provider first (docs/CONFIG.md 6.8).
+  # captions_default: on
   api_key: "${TMESIS_TRANSCRIPTION_API_KEY:-}"
   # who transcribes VOD outputs; empty follows provider; a batch key under a self_hosted batch role fails the load
   batch_provider: ""

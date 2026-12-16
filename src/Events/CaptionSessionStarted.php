@@ -74,13 +74,15 @@ class CaptionSessionStarted extends TmesisWebhookReceived
     }
 
     /**
-     * The provider's own id for the caption session's FIRST socket, for a support
-     * ticket: later sockets' ids are on the stream's timeline (`caption.socket_opened`
+     * The provider's own id for the caption session's first socket, for a support
+     * ticket; later sockets' ids are on the stream's timeline (`caption.socket_opened`
      * rows). Since tmesis `v0.8.0` the event carries the socket's real id, and null
      * when the provider did not report one within the node's grace (TMESIS-24). Since
      * `v0.9.4` it is also null on the start sent just before the end of a caption
      * session that ended before its start went out, on either provider, so a
-     * `self_hosted` start can carry null too.
+     * `self_hosted` start can carry null too. An unanswered `self_hosted` client is
+     * not named, so its id is null; for such a client the start moves from the
+     * first-chunk deadline to just before the end.
      */
     public function providerRequestId(): ?string
     {
