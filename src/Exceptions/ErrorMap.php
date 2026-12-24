@@ -71,9 +71,16 @@ final class ErrorMap
         'master_disabled' => ConflictException::class,
         // An enrolled node refusing an API write to what the fleet's desired state owns
         // (tmesis v0.7.0, the stream and relay routes; v0.9.0, the jobs pause routes,
-        // detail path jobs_pause, handover 3.5). Its own class: the fix is the next
-        // desired revision, never a retry.
+        // detail path jobs_pause, handover 3.5; v0.13.0, the managed relay PUT, detail
+        // path stream). Its own class: the fix is the next desired revision, never a
+        // retry.
         'fleet_owned' => FleetOwnedException::class,
+        // tmesis v0.13.0, the managed relay PUT and resume (API.md 6.2 and 9.9g): a
+        // grant that is neither a replay nor a valid successor, or a resume whose guard
+        // no longer matches; and a target that is not live, is closed or fenced, moved,
+        // or whose first attachment conflicts.
+        'managed_conflict' => ConflictException::class,
+        'managed_target_unavailable' => ConflictException::class,
         'payload_too_large' => PayloadTooLargeException::class,
         'unsupported_media_type' => UnsupportedMediaTypeException::class,
         'validation_failed' => ValidationException::class,
@@ -96,7 +103,13 @@ final class ErrorMap
         'not_implemented' => NotImplementedException::class,
         'draining' => UnavailableException::class,
         'not_ready' => UnavailableException::class,
+        // Since tmesis v0.13.0 also all four managed relay routes, when the journal is
+        // not open.
         'journal_unavailable' => UnavailableException::class,
+        // tmesis v0.13.0, the managed relay PUT and resume (API.md 9.9g): the intent
+        // could not be tagged and nothing was written. Retry once the key ring is
+        // repaired.
+        'managed_tag_unavailable' => UnavailableException::class,
         // tmesis v0.8.0, createMaster: no ffmpeg or ffprobe, so the master queue never
         // started on this node.
         'master_unavailable' => UnavailableException::class,

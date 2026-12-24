@@ -90,6 +90,20 @@ it('maps every code in the frozen table', function (string $code, int $status, s
     // refusals), and the job submit's failed encoder pin (handover 3.5 and 3.7).
     ['fleet_owned', 409, FleetOwnedException::class],
     ['encoder_unavailable', 503, EncoderUnavailableException::class],
+    // The managed relay codes, tmesis v0.13.0 (API.md 6.2 and 9.9g).
+    ['managed_conflict', 409, ConflictException::class],
+    ['managed_target_unavailable', 409, ConflictException::class],
+    ['managed_tag_unavailable', 503, UnavailableException::class],
+]);
+
+// The status fallback gives these codes the same class, so only the table itself shows
+// that they are mapped by code.
+it('names the managed relay codes in the table itself', function (string $code, string $class): void {
+    expect(ErrorMap::CODES)->toHaveKey($code, $class);
+})->with([
+    ['managed_conflict', ConflictException::class],
+    ['managed_target_unavailable', ConflictException::class],
+    ['managed_tag_unavailable', UnavailableException::class],
 ]);
 
 it('keeps the two named subclasses catchable as their status class', function (): void {
@@ -116,6 +130,14 @@ it('names the fleet-owned paths, and none when the node sent no details', functi
 
     expect($owned instanceof FleetOwnedException ? $owned->ownedPaths() : null)->toBe(['jobs_pause'])
         ->and($bare instanceof FleetOwnedException ? $bare->ownedPaths() : null)->toBe([]);
+});
+
+it('names the stream when a managed apply meets a fleet-owned stream', function (): void {
+    $e = ErrorMap::toException(409, envelope('fleet_owned', details: [
+        ['path' => 'stream', 'message' => "is owned by the fleet's desired state"],
+    ]));
+
+    expect($e instanceof FleetOwnedException ? $e->ownedPaths() : null)->toBe(['stream']);
 });
 
 it('maps an unknown code by status, because the code set is open', function (): void {

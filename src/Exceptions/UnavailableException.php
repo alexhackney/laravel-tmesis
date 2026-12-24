@@ -15,6 +15,12 @@ use Throwable;
  * journal cannot be written). `GET /api/v1/health` answers 503 with this envelope
  * rather than a health body, so a health check surfaces here.
  *
+ * Since tmesis `v0.13.0` all four managed relay routes answer `journal_unavailable`
+ * when the journal is not open, and the managed relay PUT and resume answer
+ * `managed_tag_unavailable` when the intent could not be tagged under the pinned or
+ * fresh key (`docs/API.md` 9.9g). Nothing was written: retry once the key ring is
+ * repaired.
+ *
  * `encoder_unavailable` (tmesis `v0.9.0`, a job submit on a box whose pinned jobs
  * encoder failed) is the subclass EncoderUnavailableException: it does not clear by
  * waiting, so it is the one 503 a scheduler must NOT retry on the same node.

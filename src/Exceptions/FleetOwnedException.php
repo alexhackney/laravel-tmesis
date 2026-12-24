@@ -15,6 +15,9 @@ namespace AlexHackney\Tmesis\Exceptions;
  * routes the detail names the fleet-owned field or relay (`min_key_epoch`, `labels`,
  * `recording.ingest.*`, `relays`, `retain_config`).
  *
+ * Since tmesis `v0.13.0` the managed relay PUT answers it too on a fleet-owned stream,
+ * with the detail path `stream`. The managed resume never does.
+ *
  * It extends ConflictException, so an existing `catch (ConflictException)` still
  * catches it. `ownedPaths()` is the details' paths.
  */
