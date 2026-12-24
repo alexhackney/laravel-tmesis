@@ -89,6 +89,10 @@ dataset('wrong-typed capture fields', [
     'int kid, bool epoch' => [['kid' => 7, 'key_epoch' => true]],
     'array kid, array epoch' => [['kid' => [], 'key_epoch' => ['x' => 1]]],
     'bool kid, string epoch' => [['kid' => true, 'key_epoch' => 'seven']],
+    'int kid, negative epoch' => [['kid' => 7, 'key_epoch' => -1]],
+    'int kid, negative numeric string epoch' => [['kid' => 7, 'key_epoch' => '-1']],
+    'int kid, fractional float epoch' => [['kid' => 7, 'key_epoch' => 7.5]],
+    'int kid, fractional numeric string epoch' => [['kid' => 7, 'key_epoch' => '7.5']],
 ]);
 
 it('falls back without a warning or an error when the capture fields carry wrong types', function (array $capture): void {

@@ -39,13 +39,13 @@ final readonly class SessionAttachment
 
     /**
      * The KEY epoch of the signed attachment. Not the session epoch and not the
-     * fencing epoch.
+     * fencing epoch. Anything other than a nonnegative integer becomes key epoch 0.
      */
     public function keyEpoch(): KeyEpoch
     {
         $value = $this->raw['key_epoch'] ?? null;
 
-        return is_numeric($value) ? KeyEpoch::fromInt((int) $value) : KeyEpoch::fromInt(0);
+        return is_int($value) && $value >= 0 ? KeyEpoch::fromInt($value) : KeyEpoch::fromInt(0);
     }
 
     /**
