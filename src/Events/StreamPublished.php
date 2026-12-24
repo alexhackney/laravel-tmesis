@@ -103,7 +103,8 @@ class StreamPublished extends TmesisWebhookReceived
      * The signed attachment the session was published under.
      *
      * Present only when the publish carried a signed attachment (auth.key_type is
-     * `signed`). Absent for a dual-accept or open-posture key.
+     * `signed`). Absent for a dual-accept or open-posture key. Sent by tmesis
+     * `v0.13.0` and later.
      */
     public function capture(): ?SessionAttachment
     {

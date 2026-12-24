@@ -84,7 +84,8 @@ class StreamInputReturned extends TmesisWebhookReceived
      * The signed attachment of the REJOINING publish, which may differ from the
      * one the session first published under.
      *
-     * Absent when the rejoin carried no signed attachment.
+     * Absent when the rejoin carried no signed attachment. Sent by tmesis
+     * `v0.13.0` and later.
      */
     public function capture(): ?SessionAttachment
     {

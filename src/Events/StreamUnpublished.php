@@ -76,7 +76,8 @@ class StreamUnpublished extends TmesisWebhookReceived
      *
      * May be absent even after a signed publish. It is absent for a dual-accept or
      * open-posture publish, for a restored hold that ended without a publisher
-     * rejoining, and for a restarted session whose rejoin was unguarded.
+     * rejoining, and for a restarted session whose rejoin was unguarded. Sent by
+     * tmesis `v0.13.0` and later.
      */
     public function capture(): ?SessionAttachment
     {

@@ -32,7 +32,9 @@ final readonly class SessionAttachment
      */
     public function kid(): string
     {
-        return (string) ($this->raw['kid'] ?? '');
+        $value = $this->raw['kid'] ?? null;
+
+        return is_string($value) ? $value : '';
     }
 
     /**
@@ -41,7 +43,9 @@ final readonly class SessionAttachment
      */
     public function keyEpoch(): KeyEpoch
     {
-        return KeyEpoch::fromInt((int) ($this->raw['key_epoch'] ?? 0));
+        $value = $this->raw['key_epoch'] ?? null;
+
+        return is_numeric($value) ? KeyEpoch::fromInt((int) $value) : KeyEpoch::fromInt(0);
     }
 
     /**

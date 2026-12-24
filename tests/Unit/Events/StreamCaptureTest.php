@@ -55,7 +55,7 @@ it('returns null and adds no key when the payload has no capture', function (str
         ->and($event->toArray())->toBe($payload);
 })->with('capture events');
 
-it('returns null and leaves the payload alone when capture is not an object', function (string $name): void {
+it('returns null and leaves the payload alone when capture is a scalar or null', function (string $name): void {
     foreach ([null, 'signed', 7] as $value) {
         $payload = $this->fixtureJson("contract/docs/contract/examples/{$name}.json");
         $payload['capture'] = $value;
@@ -67,3 +67,48 @@ it('returns null and leaves the payload alone when capture is not an object', fu
             ->and($event->toArray())->toBe($payload);
     }
 })->with('capture events');
+
+it('falls back when the capture fields are absent', function (): void {
+    $attachment = SessionAttachment::fromArray([]);
+
+    expect($attachment->kid())->toBe('')
+        ->and($attachment->keyEpoch()->value)->toBe(0)
+        ->and($attachment->toArray())->toBe([]);
+});
+
+it('falls back when the capture fields are null', function (): void {
+    $capture = ['kid' => null, 'key_epoch' => null];
+    $attachment = SessionAttachment::fromArray($capture);
+
+    expect($attachment->kid())->toBe('')
+        ->and($attachment->keyEpoch()->value)->toBe(0)
+        ->and($attachment->toArray())->toBe($capture);
+});
+
+dataset('wrong-typed capture fields', [
+    'int kid, bool epoch' => [['kid' => 7, 'key_epoch' => true]],
+    'array kid, array epoch' => [['kid' => [], 'key_epoch' => ['x' => 1]]],
+    'bool kid, string epoch' => [['kid' => true, 'key_epoch' => 'seven']],
+]);
+
+it('falls back without a warning or an error when the capture fields carry wrong types', function (array $capture): void {
+    $errors = [];
+
+    set_error_handler(static function (int $number, string $message) use (&$errors): bool {
+        $errors[] = $message;
+
+        return true;
+    });
+
+    try {
+        $attachment = SessionAttachment::fromArray($capture);
+
+        expect($attachment->kid())->toBe('')
+            ->and($attachment->keyEpoch()->value)->toBe(0)
+            ->and($attachment->toArray())->toBe($capture);
+    } finally {
+        restore_error_handler();
+    }
+
+    expect($errors)->toBe([]);
+})->with('wrong-typed capture fields');
