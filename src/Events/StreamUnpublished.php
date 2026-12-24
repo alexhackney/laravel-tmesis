@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AlexHackney\Tmesis\Events;
 
+use AlexHackney\Tmesis\Data\Webhooks\SessionAttachment;
 use AlexHackney\Tmesis\Keys\SessionEpoch;
 
 /**
@@ -68,5 +69,19 @@ class StreamUnpublished extends TmesisWebhookReceived
     public function bytesIn(): int
     {
         return $this->int('bytes_in');
+    }
+
+    /**
+     * The signed attachment the session's publish carried.
+     *
+     * May be absent even after a signed publish. It is absent for a dual-accept or
+     * open-posture publish, for a restored hold that ended without a publisher
+     * rejoining, and for a restarted session whose rejoin was unguarded.
+     */
+    public function capture(): ?SessionAttachment
+    {
+        $value = $this->payload['capture'] ?? null;
+
+        return is_array($value) ? SessionAttachment::fromArray($value) : null;
     }
 }

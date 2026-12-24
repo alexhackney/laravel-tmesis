@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AlexHackney\Tmesis\Events;
 
 use AlexHackney\Tmesis\Data\Webhooks\PublishAuth;
+use AlexHackney\Tmesis\Data\Webhooks\SessionAttachment;
 use AlexHackney\Tmesis\Keys\SessionEpoch;
 
 /**
@@ -96,5 +97,18 @@ class StreamPublished extends TmesisWebhookReceived
     public function auth(): PublishAuth
     {
         return PublishAuth::fromArray($this->object('auth'));
+    }
+
+    /**
+     * The signed attachment the session was published under.
+     *
+     * Present only when the publish carried a signed attachment (auth.key_type is
+     * `signed`). Absent for a dual-accept or open-posture key.
+     */
+    public function capture(): ?SessionAttachment
+    {
+        $value = $this->payload['capture'] ?? null;
+
+        return is_array($value) ? SessionAttachment::fromArray($value) : null;
     }
 }
