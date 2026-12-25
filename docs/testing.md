@@ -111,11 +111,17 @@ its nodes, so apply, get, retire and resume answer what they were told, with the
 rules:
 
 ```php
+use AlexHackney\Tmesis\Data\Relays\ManagedApply;
+use AlexHackney\Tmesis\Data\Relays\ManagedResume;
+use AlexHackney\Tmesis\Facades\Tmesis;
+use AlexHackney\Tmesis\Keys\KeyEpoch;
+use AlexHackney\Tmesis\Keys\SessionEpoch;
+
 $fake = Tmesis::fake();
 $relays = Tmesis::node()->relays();
 $mid = 'mrelay.show-2041.main';
 
-$intent = ['show-2041-main', $session, SessionEpoch::fromInt(3), '2026-08', KeyEpoch::fromInt(7),
+$intent = ['show-2041-main', 'sess-1', SessionEpoch::fromInt(3), '2026-08', KeyEpoch::fromInt(7),
     1, 0, 'rtmps://live.example.com/app/made-up-key'];      // revision 1, predecessor 0
 
 $relays->applyManagedRelay($mid, ManagedApply::make(...$intent));
@@ -131,9 +137,9 @@ $relays->retireManagedRelay($mid)->state();                 // stop_pending
 A repeat of the stored intent writes nothing. An update needs a higher revision, the
 stored one as predecessor, the same stream, session, epoch, `kid` and key epoch, and a
 grant that is not retired; the destination may change. A resume needs a held grant, the
-stored intent in full and the hold generation in force. What the node refuses is a
-`ConflictException` (`409 managed_conflict`), and a grant the fake does not hold is a
-`NotFoundException`.
+stored intent in full and the hold generation in force. Breaking one of the rules just
+listed is a `ConflictException` (`409 managed_conflict`), and a grant the fake does not
+hold is a `NotFoundException`.
 
 The fake does not model:
 

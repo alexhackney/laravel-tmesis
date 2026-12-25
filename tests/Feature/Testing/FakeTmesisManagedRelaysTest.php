@@ -286,6 +286,24 @@ it('retires a grant once, to stop_pending', function (): void {
         ->and(fakeLedgerGet()->toArray())->toBe($retired);
 });
 
+it('stamps a retirement once when the clock advances on every read', function (): void {
+    fakeLedgerApply();
+
+    // The node being mirrored samples ONE time for retired_at and updated_at. A
+    // frozen clock cannot tell one reading from another, so this one advances on
+    // every read: a retirement that reads the clock twice writes two instants.
+    $reads = 0;
+
+    Date::setTestNow(static function () use (&$reads): DateTimeImmutable {
+        return (new DateTimeImmutable('2026-03-01T10:00:00Z'))->modify('+'.($reads++).' seconds');
+    });
+
+    $retired = fakeLedgerRetire();
+
+    expect($retired->retiredAt())->not->toBeNull()
+        ->and($retired->retiredAt())->toBe($retired->updatedAt());
+});
+
 it('answers 404 for a grant it does not hold', function (Closure $call): void {
     fakeLedgerApply(mid: 'mrelay.other');
 

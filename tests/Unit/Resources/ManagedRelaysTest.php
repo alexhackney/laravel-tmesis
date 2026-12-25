@@ -240,7 +240,7 @@ it('records redacted arguments on the fake and answers a record', function (): v
     Http::fake();
 
     // A sequence the node takes: create, update, a stop to hold, then resume and retire.
-    $capture = ['show-1', 'sess-1', SessionEpoch::fromInt(3), '2026-08', KeyEpoch::fromInt(0)];
+    $capture = ['show-1', 'sess-1', SessionEpoch::fromInt(3), '2026-08', KeyEpoch::fromInt(7)];
     $create = ManagedApply::make(...$capture, revision: 1, predecessor: 0, destination: MANAGED_OPS_URL);
     $update = ManagedApply::make(...$capture, revision: 2, predecessor: 1, destination: MANAGED_OPS_URL);
     $lift = ManagedResume::make(...$capture, revision: 2, predecessor: 1, destination: MANAGED_OPS_URL, holdGeneration: 1);
@@ -270,7 +270,7 @@ it('records redacted arguments on the fake and answers a record', function (): v
 it('answers records that are valid, secret free and consistent with the calls', function (): void {
     Tmesis::fake();
 
-    $capture = ['show-1', 'sess-1', SessionEpoch::fromInt(3), '2026-08', KeyEpoch::fromInt(0)];
+    $capture = ['show-1', 'sess-1', SessionEpoch::fromInt(3), '2026-08', KeyEpoch::fromInt(7)];
     $relays = Tmesis::node()->relays();
 
     $relays->applyManagedRelay(MANAGED_OPS_MID, ManagedApply::make(...$capture, revision: 1, predecessor: 0, destination: MANAGED_OPS_URL));

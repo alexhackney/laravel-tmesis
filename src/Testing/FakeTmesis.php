@@ -1559,11 +1559,17 @@ class FakeTmesis implements TmesisClientInterface
         $record = $this->managedGrant($mid)['record'];
 
         if (! $record['retired']) {
+            // ONE reading of the clock for both fields: the node the fake mirrors
+            // samples a single time when it retires, and a clock that moves between
+            // two reads would otherwise write two instants.
+            $now = Rfc3339::formatNano(self::clockNow());
+
             $this->changeManagedRelay($mid, [
                 'state' => ManagedRelayRecord::STATE_STOP_PENDING,
                 'stop_code' => ManagedRelayRecord::STOP_CODE_NEVER_DISPATCHED,
                 'retired' => true,
-                'retired_at' => Rfc3339::formatNano(self::clockNow()),
+                'retired_at' => $now,
+                'updated_at' => $now,
                 'dispatch_generation' => $record['dispatch_generation'] + 1,
             ]);
         }
@@ -1609,10 +1615,13 @@ class FakeTmesis implements TmesisClientInterface
      */
     private function changeManagedRelay(#[SensitiveParameter] string $mid, array $changes): void
     {
+        // A change may bring its own timestamp (retirement writes one reading to
+        // retired_at and updated_at alike); every other change stamps the moment it
+        // was written.
         $this->managedRelays[$mid]['record'] = [
             ...$this->managedRelays[$mid]['record'],
             ...$changes,
-            'updated_at' => Rfc3339::formatNano(self::clockNow()),
+            'updated_at' => $changes['updated_at'] ?? Rfc3339::formatNano(self::clockNow()),
         ];
     }
 
