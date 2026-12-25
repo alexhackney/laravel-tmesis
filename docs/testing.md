@@ -104,6 +104,55 @@ $fake->landMarker('show-2041-main', $markerId, ['480p', '720p'])->deliverTo($thi
 $fake->markers('show-2041-main')[0]->isPlaced();            // true
 ```
 
+## Managed relays, in a test
+
+`Tmesis::fake()` keeps the managed-relay grants (tmesis `v0.13.0`), one ledger across
+its nodes, so apply, get, retire and resume answer what they were told, with the node's
+rules:
+
+```php
+use AlexHackney\Tmesis\Data\Relays\ManagedApply;
+use AlexHackney\Tmesis\Data\Relays\ManagedResume;
+use AlexHackney\Tmesis\Facades\Tmesis;
+use AlexHackney\Tmesis\Keys\KeyEpoch;
+use AlexHackney\Tmesis\Keys\SessionEpoch;
+
+$fake = Tmesis::fake();
+$relays = Tmesis::node()->relays();
+$mid = 'mrelay.show-2041.main';
+
+$intent = ['show-2041-main', 'sess-1', SessionEpoch::fromInt(3), '2026-08', KeyEpoch::fromInt(7),
+    1, 0, 'rtmps://live.example.com/app/made-up-key'];      // revision 1, predecessor 0
+
+$relays->applyManagedRelay($mid, ManagedApply::make(...$intent));
+$relays->stopRelays('show-2041-main');                      // holds the grant; stopped() does not count it
+
+$held = $relays->getManagedRelay($mid);
+$held->held();                                              // true
+
+$relays->resumeManagedRelay($mid, ManagedResume::make(...$intent, holdGeneration: $held->holdGeneration()));
+$relays->retireManagedRelay($mid)->state();                 // stop_pending
+```
+
+A repeat of the stored intent writes nothing. An update needs a higher revision, the
+stored one as predecessor, the same stream, session, epoch, `kid` and key epoch, and a
+grant that is not retired; the destination may change. A resume needs a held grant, the
+stored intent in full and the hold generation in force. Breaking one of the rules just
+listed is a `ConflictException` (`409 managed_conflict`), and a grant the fake does not
+hold is a `NotFoundException`.
+
+The fake does not model:
+
+- whether the capture can carry a grant: the stream and session are not checked, so
+  script `409 managed_target_unavailable` with `throwOn()`;
+- the retirement of grants when a stream is sealed;
+- delivery attempts and stop proofs, so a retired grant stays `stop_pending`;
+- what the node reads back after a real send: `pipeline`, `visible_state` and
+  `fault_code` stay empty.
+
+A recorded apply or resume carries the destination's redaction, and the fake holds
+only digests of each intent, never the URL.
+
 ## The fleet, in a test
 
 `Tmesis::fake()->fleet()` returns a `FakeFleet`, and `Tmesis::fleet()` answers it from
