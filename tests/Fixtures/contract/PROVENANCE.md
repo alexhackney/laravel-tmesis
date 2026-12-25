@@ -8,9 +8,9 @@ there.
 | | |
 |---|---|
 | Source repository | `Hackney-Enterprises-Inc/tmesis` (private) |
-| Tag | `v0.12.0` |
-| Commit | `947772f8080ba61a227c5d067da84f5de9d9968c` |
-| Copied on | 2026-12-15 |
+| Tag | `v0.13.0` |
+| Commit | `e0db26b974f2569aa1b54481b93ca62de0203aa2` |
+| Copied on | 2026-12-25 |
 
 The header rows and the table below are written by `bin/repin` from the checkout's git
 state (the Commit row is `HEAD`, the Tag row is `HEAD`'s exact tag or the `--tag` given
@@ -285,6 +285,24 @@ changes no contract. The first run was taken from the release branch before the 
 reproduced every sha256 row, so the table verifies the tag. The package release must not
 run ahead of that tag.
 
+**The v0.13.0 repin (2026-12-25, at the tag).** `bin/repin --tag v0.13.0` from a checkout
+at the commit the `v0.13.0` tag names (`e0db26b974f2569aa1b54481b93ca62de0203aa2`), with
+`--tag` on every run. Seven artifacts moved and none arrived (98 rows, 96 copied files, four
+role templates, 45 schemas, 40 examples, unchanged): `openapi.json` (md5
+`bc9aa92f8601d0c94afee51474e5f146`, was `ce1c3463e93c69700e98c63654d88579`; the four admin
+managed relay operations on two new paths, the closed components `ManagedApply`,
+`ManagedResume` and `ManagedRelayRecord`, and the codes `managed_conflict`,
+`managed_target_unavailable`, `managed_tag_unavailable` and `journal_unavailable`; 56 paths
+from 54, 75 operations from 71, 153 components from 150), the `stream.published`,
+`stream.unpublished` and `stream.input_returned` schemas (md5
+`8874e79830b6337eb71218f24febbf0f`, `96ba5f2cd4d58bd111f9361fcc133801` and
+`a8fdccde0af8a3e2bd392b7f3b72ce5f`: the optional `capture` object, `kid` and `key_epoch`) and
+their examples (md5 `f58b7c6b91475b2b8b5d0c2d69dce2c3`, `efe5c5f1fa0db3566cd7a0776acb9514`
+and `0d5c3875b8046ff4221360f8c615344b`). `test/vectors/`, the role templates and `MD5SUMS`
+did not move. Four derived response fixtures arrive with it, one per managed relay
+operation, each `recapture owed` in the table of derived fixtures below. The package release
+must not run ahead of the tmesis tag.
+
 **The freeze, for the record.** Tmesis froze the v1 contract on 2026-09-11 (`docs/API.md`
 and `docs/WEBHOOKS.md` headers); the rc2 pin was verified byte-identical to the freeze
 at tmesis `main` `79b46cd` on 2026-09-13. Inside v1 every change is additive by policy,
@@ -372,16 +390,16 @@ c6e824db5b80649085755d74a1c4c157898f28a2392aa9aa763be71f1b21dc61  docs/contract/
 10d7a3c6f6fbc83bdd75766d5bb0dffe4c70cb5afbc8f7f61556def6641ffbfc  docs/contract/examples/relay.started.json
 8902867b9933828d2df66e5c6e809d7dec0498466ce5fade9e1f9b6994d22019  docs/contract/examples/relay.stopped.json
 be387441bdf0cc3df91f687c150f7c87736980604024411e7209ef80df996703  docs/contract/examples/stream.input_lost.json
-45270c08da7d88343cdbb60aa9c813b52fa1fc0f04f6dbaf5b7f1308ded076f6  docs/contract/examples/stream.input_returned.json
+c285a538bd9612457c2c7014875b65d267ac4bc7778e32794b50951ec3fb368d  docs/contract/examples/stream.input_returned.json
 270fd087bbbc4d6fe3f9536f5b2ff7d8361ad4ebc37a0dea7e77a9ea90c8a31d  docs/contract/examples/stream.live.json
 c6548a43a9fb0b729620e694ea00cf91de4d4732b3cabdf8380c7569e8783339  docs/contract/examples/stream.publish_rejected.json
-f935da1087b48ae57ad64e0a068250ec859fc973a85b1401c631fe1ef7e70161  docs/contract/examples/stream.published.json
+c77c96f712f5a45c974e331d9b5a0e9b6b7bb977f965e15df3d6953c4e175523  docs/contract/examples/stream.published.json
 a16887e2a049da4294da89029cd586ee0bc50f9d7661a3a443f90a87badf244e  docs/contract/examples/stream.sealed.json
-7c2838351e79d037804fc14fd5f707ebeb0d1080fc79ae9116338e609c489696  docs/contract/examples/stream.unpublished.json
+238bcb74272ac87a8709de09a2352e74be2447998b620788842d7ff86d31c7c9  docs/contract/examples/stream.unpublished.json
 628ab73de900be0f26212068256437a2d46f414b566fb0a464ed5fb6d6fbacea  docs/contract/examples/transfer.authorization_required.json
 68975799158bab647951cae5714833a0092ffdde291bc3a222c23516201060f9  docs/contract/examples/transfer.completed.json
 45a40568111a192e3c69b41daca7f9de8751c81df86e85c728db7e4610a96e0f  docs/contract/examples/transfer.failed.json
-5a9b7f979d6f9bc0a1e10fbf1ded3765adaf03f3fda3496b58de63b23104fb30  docs/contract/openapi.json
+f3e99804deda26492d216a602158c32dfa5ea8a061190abe3f672d4b8a217b64  docs/contract/openapi.json
 3d813ceff1ad8b872e593c8dd3ea9b0ac2f76319b3edbcb794c07ad1258587c0  docs/contract/schemas/artifact.deleted.schema.json
 a9e16990223be67c9891f1897db4b91fc56402922ef735bae39b7aacf5bd38f0  docs/contract/schemas/artifact.finalized.schema.json
 90eab6733b29799d2b7bb17bc6a1e580b7c4d1b5605db0a3faaa46c9d3a4fb6f  docs/contract/schemas/artifact.released.schema.json
@@ -418,12 +436,12 @@ d851dd5377f391d33862b96e8db23fc11ebc774c8c311e55a6c449c20dc852b9  docs/contract/
 e6985dd6fa21e0de56528b81cf5481aadec6d61bc48f069ae6868e6a9de6d7f5  docs/contract/schemas/relay.started.schema.json
 d02f48617538361eb2ab121a2fd52ecdde7266a1a4e142518f19de8491c4ab31  docs/contract/schemas/relay.stopped.schema.json
 dbe03b93fcd7662ba2ea24e7c79e96245286e295dfe41464aed16ecc18e9357c  docs/contract/schemas/stream.input_lost.schema.json
-f0c554afb6f2fbc25c80a035b56af45b6af37e054c3a04675b0033cc6bc537c5  docs/contract/schemas/stream.input_returned.schema.json
+dba7f502e0a0a49afc1d29e755e0e76ecc770b43532c98f51793b75b4340cb6f  docs/contract/schemas/stream.input_returned.schema.json
 6e0250dfa07bf84e6dee52fc45c2d700d243d97789b1b6e824957d5f4f59b569  docs/contract/schemas/stream.live.schema.json
 2518f904cdccaca50abb3f0785f6292df9eea113ebf8a95626258b4cf316700c  docs/contract/schemas/stream.publish_rejected.schema.json
-7aeae8b86041e6caa6546a771622270797fcd6b35f8d40570992e435768c0fc2  docs/contract/schemas/stream.published.schema.json
+90197b995b5961b28b8bf344e1f7fc2668e5e7dd196eba35e3c2f63546787b00  docs/contract/schemas/stream.published.schema.json
 34e5ca3b12fb86f89e38bac155ca55af600b8976ecdcd34a52e29f68453cefa4  docs/contract/schemas/stream.sealed.schema.json
-34356f6f67ae2c54fa3f9be2384b4cda9a3ec6278f81801bd6e8688d0ab3e00e  docs/contract/schemas/stream.unpublished.schema.json
+f295f7df395b2ee88c74963d2446694ec8278183ba755b0b26066df9f4359b47  docs/contract/schemas/stream.unpublished.schema.json
 4f59d1e944b45c5a11c76a591a8b97190db5691df7333af4a074c49db165c988  docs/contract/schemas/transfer.authorization_required.schema.json
 3b5dcbbd9c2a0c667f9c2a8981daa3f47ece96e377ef6486fb72a08e19a3e9b2  docs/contract/schemas/transfer.completed.schema.json
 387b4983079f2c814693cb86c7f7d4b703680a9210d2d7d80abe4d96362209c2  docs/contract/schemas/transfer.failed.schema.json
@@ -525,3 +543,7 @@ longer captured here at all: the generated examples are the node's own bodies.
 | `tests/Fixtures/responses/purgeArtifact.json` | component `DecisionStatus` | 2026-10-06 | component-derived from `docs/API.md` 12a.5b (tmesis `v0.8.0`): `releaseArtifact.json` as the purge records it, a release of the current revision with `purge_requested_at` and `purge_reason` set (the reason the request carried); recapture owed |
 | `tests/Fixtures/responses/purgeJobArtifact.json` | component `DecisionStatus` | 2026-10-06 | component-derived: `releaseJobArtifact.json` as a purge of its revision 1 records it, `purge_requested_at` and `purge_reason` set; the four job artifact fixtures (`listJobArtifacts`, `getJobArtifact`, `releaseJobArtifact`, `overrideJobArtifact`) gained the same required `v0.8.0` fields as their stream twins; recapture owed |
 | `tests/Fixtures/responses/createMediaEdit.json` | component `MediaEditAccepted` | 2026-11-08 | component-derived from `docs/API.md` 9.13 (tmesis `v0.10.0`), which has no marked fence: the `202` body of a queued `keyframe` edit with one `trim` operation, `kind` `media_edit`, the shape `createTranscodeJob.json` is for a transcode job; recapture owed |
+| `tests/Fixtures/responses/applyManagedRelay.json` | component `ManagedRelayRecord` | 2026-12-25 | component-derived from tmesis `v0.13.0`: an active grant at epoch 3, revision 1, not held, synthetic ids, the start of one grant's timeline that the other three continue; recapture owed |
+| `tests/Fixtures/responses/getManagedRelay.json` | component `ManagedRelayRecord` | 2026-12-25 | component-derived: the same active grant read back; recapture owed |
+| `tests/Fixtures/responses/resumeManagedRelay.json` | component `ManagedRelayRecord` | 2026-12-25 | component-derived: that grant after a resume, `hold_generation` 1 and `visible_state` `resumed`. `resumed` is a value of the component's enum; whether a node answers it in this readback is unverified, so the capture decides it; recapture owed |
+| `tests/Fixtures/responses/retireManagedRelay.json` | component `ManagedRelayRecord` | 2026-12-25 | component-derived: the grant retired, `state` `stopped`, `stop_proof` `exit_observed`, `retired_at` set; recapture owed |

@@ -3956,6 +3956,234 @@
         },
         "type": "object"
       },
+      "ManagedApply": {
+        "additionalProperties": false,
+        "properties": {
+          "destination": {
+            "description": "The told relay URL, RTMPS only: an rtmps:// URL with a parsable host, any written port decimal 1 to 65535 or none, a path of at least two non-empty segments, and no user information, query string or fragment (mirrored from internal/relay/dial.go#validateManagedURL; docs/API.md 9.9g). WRITE ONLY: the seam seals it and the readback never carries it.",
+            "type": "string"
+          },
+          "epoch": {
+            "type": "integer"
+          },
+          "key_epoch": {
+            "type": "integer"
+          },
+          "kid": {
+            "type": "string"
+          },
+          "predecessor": {
+            "type": "integer"
+          },
+          "revision": {
+            "type": "integer"
+          },
+          "session_id": {
+            "type": "string"
+          },
+          "stream": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "stream",
+          "session_id",
+          "epoch",
+          "kid",
+          "key_epoch",
+          "revision",
+          "predecessor",
+          "destination"
+        ],
+        "type": "object"
+      },
+      "ManagedRelayRecord": {
+        "additionalProperties": false,
+        "properties": {
+          "crash_proof_unavailable": {
+            "type": "boolean"
+          },
+          "created_at": {
+            "description": "RFC3339 UTC, docs/API.md section 4",
+            "type": "string"
+          },
+          "dispatch_generation": {
+            "type": "integer"
+          },
+          "epoch": {
+            "type": "integer"
+          },
+          "fault_code": {
+            "enum": [
+              "",
+              "dial_refused",
+              "dial_timeout",
+              "remote_closed",
+              "auth_rejected",
+              "ineligible_pipeline",
+              "crash_proof_unavailable"
+            ],
+            "type": "string"
+          },
+          "held": {
+            "type": "boolean"
+          },
+          "hold_generation": {
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          },
+          "observed_sequence": {
+            "type": "integer"
+          },
+          "pipeline": {
+            "type": "string"
+          },
+          "predecessor": {
+            "type": "integer"
+          },
+          "retired": {
+            "type": "boolean"
+          },
+          "retired_at": {
+            "oneOf": [
+              {
+                "description": "RFC3339 UTC, docs/API.md section 4",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "revision": {
+            "type": "integer"
+          },
+          "session_id": {
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "active",
+              "stop_pending",
+              "stopped"
+            ],
+            "type": "string"
+          },
+          "stop_code": {
+            "enum": [
+              "",
+              "never_dispatched",
+              "awaiting_exit"
+            ],
+            "type": "string"
+          },
+          "stop_proof": {
+            "enum": [
+              "",
+              "exit_observed",
+              "boot_boundary"
+            ],
+            "type": "string"
+          },
+          "stop_proof_attempt": {
+            "type": "integer"
+          },
+          "stream": {
+            "type": "string"
+          },
+          "updated_at": {
+            "description": "RFC3339 UTC, docs/API.md section 4",
+            "type": "string"
+          },
+          "visible_state": {
+            "enum": [
+              "",
+              "connecting",
+              "live",
+              "dial_failed",
+              "predial_refused",
+              "eligible",
+              "ineligible",
+              "held",
+              "resumed",
+              "crash_proof_unavailable"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "stream",
+          "session_id",
+          "epoch",
+          "revision",
+          "predecessor",
+          "state",
+          "stop_code",
+          "stop_proof",
+          "stop_proof_attempt",
+          "crash_proof_unavailable",
+          "held",
+          "hold_generation",
+          "dispatch_generation",
+          "pipeline",
+          "visible_state",
+          "fault_code",
+          "observed_sequence",
+          "retired",
+          "retired_at",
+          "created_at",
+          "updated_at"
+        ],
+        "type": "object"
+      },
+      "ManagedResume": {
+        "additionalProperties": false,
+        "properties": {
+          "destination": {
+            "description": "The told relay URL, RTMPS only: an rtmps:// URL with a parsable host, any written port decimal 1 to 65535 or none, a path of at least two non-empty segments, and no user information, query string or fragment (mirrored from internal/relay/dial.go#validateManagedURL; docs/API.md 9.9g). WRITE ONLY: the seam seals it and the readback never carries it.",
+            "type": "string"
+          },
+          "epoch": {
+            "type": "integer"
+          },
+          "hold_generation": {
+            "type": "integer"
+          },
+          "key_epoch": {
+            "type": "integer"
+          },
+          "kid": {
+            "type": "string"
+          },
+          "predecessor": {
+            "type": "integer"
+          },
+          "revision": {
+            "type": "integer"
+          },
+          "session_id": {
+            "type": "string"
+          },
+          "stream": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "stream",
+          "session_id",
+          "epoch",
+          "kid",
+          "key_epoch",
+          "revision",
+          "predecessor",
+          "destination",
+          "hold_generation"
+        ],
+        "type": "object"
+      },
       "ManifestSnapshot": {
         "additionalProperties": false,
         "properties": {
@@ -8032,6 +8260,763 @@
           }
         },
         "summary": "Push the revocation list without waiting for the next heartbeat"
+      }
+    },
+    "/api/v1/managed-relays/{mid}": {
+      "delete": {
+        "operationId": "retireManagedRelay",
+        "parameters": [
+          {
+            "description": "The managed relay id: mrelay. followed by 1 to 128 characters of [A-Za-z0-9._-], starting alphanumeric. A global id, disjoint from the legacy relay grammar (docs/API.md 9.9g).",
+            "in": "path",
+            "name": "mid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManagedRelayRecord"
+                }
+              }
+            },
+            "description": "The grant's secret-free readback. A duplicate retire returns the first fence's state unchanged. Retire ends one grant by its own id and never holds anything: holds come from the stream's stop route alone (docs/API.md 9.9c), which durably holds every unretired grant on that stream.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "X-Tmesis-Node": {
+                "$ref": "#/components/headers/X-Tmesis-Node"
+              },
+              "X-Tmesis-Version": {
+                "$ref": "#/components/headers/X-Tmesis-Version"
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "unauthorized: the bearer admin token is missing, malformed or wrong (one message for all three). WWW-Authenticate: Bearer.",
+            "headers": {
+              "WWW-Authenticate": {
+                "$ref": "#/components/headers/WWW-Authenticate"
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "X-Tmesis-Node": {
+                "$ref": "#/components/headers/X-Tmesis-Node"
+              },
+              "X-Tmesis-Version": {
+                "$ref": "#/components/headers/X-Tmesis-Version"
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "not_found: no such managed relay on this node.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "X-Tmesis-Node": {
+                "$ref": "#/components/headers/X-Tmesis-Node"
+              },
+              "X-Tmesis-Version": {
+                "$ref": "#/components/headers/X-Tmesis-Version"
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "validation_failed: the {mid} is outside the managed id grammar.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "X-Tmesis-Node": {
+                "$ref": "#/components/headers/X-Tmesis-Node"
+              },
+              "X-Tmesis-Version": {
+                "$ref": "#/components/headers/X-Tmesis-Version"
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "journal_unavailable: the journal is not open on this node.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "X-Tmesis-Node": {
+                "$ref": "#/components/headers/X-Tmesis-Node"
+              },
+              "X-Tmesis-Version": {
+                "$ref": "#/components/headers/X-Tmesis-Version"
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Every other status is the error envelope: 405 method_not_allowed (Allow names what works), 500 internal (request_id is in the node's log at ERROR), and any status a later v1 build adds.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "X-Tmesis-Node": {
+                "$ref": "#/components/headers/X-Tmesis-Node"
+              },
+              "X-Tmesis-Version": {
+                "$ref": "#/components/headers/X-Tmesis-Version"
+              }
+            }
+          }
+        },
+        "summary": "Retire one managed-relay grant; it stays a tombstone until its stop is proven"
+      },
+      "get": {
+        "operationId": "getManagedRelay",
+        "parameters": [
+          {
+            "description": "The managed relay id: mrelay. followed by 1 to 128 characters of [A-Za-z0-9._-], starting alphanumeric. A global id, disjoint from the legacy relay grammar (docs/API.md 9.9g).",
+            "in": "path",
+            "name": "mid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManagedRelayRecord"
+                }
+              }
+            },
+            "description": "The grant's secret-free readback: binding, revision, hold and generations, state, stop proof and times. No URL, envelope, tag, key or key ID.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "X-Tmesis-Node": {
+                "$ref": "#/components/headers/X-Tmesis-Node"
+              },
+              "X-Tmesis-Version": {
+                "$ref": "#/components/headers/X-Tmesis-Version"
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "unauthorized: the bearer admin token is missing, malformed or wrong (one message for all three). WWW-Authenticate: Bearer.",
+            "headers": {
+              "WWW-Authenticate": {
+                "$ref": "#/components/headers/WWW-Authenticate"
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "X-Tmesis-Node": {
+                "$ref": "#/components/headers/X-Tmesis-Node"
+              },
+              "X-Tmesis-Version": {
+                "$ref": "#/components/headers/X-Tmesis-Version"
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "not_found: no such managed relay on this node.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "X-Tmesis-Node": {
+                "$ref": "#/components/headers/X-Tmesis-Node"
+              },
+              "X-Tmesis-Version": {
+                "$ref": "#/components/headers/X-Tmesis-Version"
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "validation_failed: the {mid} is outside the managed id grammar.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "X-Tmesis-Node": {
+                "$ref": "#/components/headers/X-Tmesis-Node"
+              },
+              "X-Tmesis-Version": {
+                "$ref": "#/components/headers/X-Tmesis-Version"
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "journal_unavailable: the journal is not open on this node.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "X-Tmesis-Node": {
+                "$ref": "#/components/headers/X-Tmesis-Node"
+              },
+              "X-Tmesis-Version": {
+                "$ref": "#/components/headers/X-Tmesis-Version"
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Every other status is the error envelope: 405 method_not_allowed (Allow names what works), 500 internal (request_id is in the node's log at ERROR), and any status a later v1 build adds.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "X-Tmesis-Node": {
+                "$ref": "#/components/headers/X-Tmesis-Node"
+              },
+              "X-Tmesis-Version": {
+                "$ref": "#/components/headers/X-Tmesis-Version"
+              }
+            }
+          }
+        },
+        "summary": "Read back one managed-relay grant, a tombstone included"
+      },
+      "put": {
+        "operationId": "applyManagedRelay",
+        "parameters": [
+          {
+            "description": "The managed relay id: mrelay. followed by 1 to 128 characters of [A-Za-z0-9._-], starting alphanumeric. A global id, disjoint from the legacy relay grammar (docs/API.md 9.9g).",
+            "in": "path",
+            "name": "mid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ManagedApply"
+              }
+            }
+          },
+          "description": "The capture binding, the revision and its predecessor, and the told RTMPS destination. An exact replay of the stored intent returns the readback with 200 and starts no second writer.",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManagedRelayRecord"
+                }
+              }
+            },
+            "description": "The grant's secret-free readback. A fresh create, an update and an exact replay all answer this; nothing in it is a URL, envelope, tag or key.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "X-Tmesis-Node": {
+                "$ref": "#/components/headers/X-Tmesis-Node"
+              },
+              "X-Tmesis-Version": {
+                "$ref": "#/components/headers/X-Tmesis-Version"
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "bad_request: the body is empty, is not JSON, or could not be read to the end. A body that parses and is wrong is 422.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "X-Tmesis-Node": {
+                "$ref": "#/components/headers/X-Tmesis-Node"
+              },
+              "X-Tmesis-Version": {
+                "$ref": "#/components/headers/X-Tmesis-Version"
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "unauthorized: the bearer admin token is missing, malformed or wrong (one message for all three). WWW-Authenticate: Bearer.",
+            "headers": {
+              "WWW-Authenticate": {
+                "$ref": "#/components/headers/WWW-Authenticate"
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "X-Tmesis-Node": {
+                "$ref": "#/components/headers/X-Tmesis-Node"
+              },
+              "X-Tmesis-Version": {
+                "$ref": "#/components/headers/X-Tmesis-Version"
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "managed_conflict: the intent is neither an exact replay of the stored grant nor a valid successor of it (a stale revision, a wrong predecessor, a changed binding, or a write to a retired ID). managed_target_unavailable: the target is not live, its capture is closed or fenced, it moved, or the first attachment conflicts. fleet_owned: the target stream is owned by the fleet.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "X-Tmesis-Node": {
+                "$ref": "#/components/headers/X-Tmesis-Node"
+              },
+              "X-Tmesis-Version": {
+                "$ref": "#/components/headers/X-Tmesis-Version"
+              }
+            }
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "payload_too_large: the body is over 1 MiB. Only the size limit answers this.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "X-Tmesis-Node": {
+                "$ref": "#/components/headers/X-Tmesis-Node"
+              },
+              "X-Tmesis-Version": {
+                "$ref": "#/components/headers/X-Tmesis-Version"
+              }
+            }
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "unsupported_media_type: a Content-Type other than application/json. An absent header is accepted.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "X-Tmesis-Node": {
+                "$ref": "#/components/headers/X-Tmesis-Node"
+              },
+              "X-Tmesis-Version": {
+                "$ref": "#/components/headers/X-Tmesis-Version"
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "validation_failed: the {mid} is outside the managed id grammar, the destination is outside the managed RTMPS grammar (an rtmps:// URL with a parsable host, any written port decimal 1 to 65535, and a path of at least two non-empty segments; no user information, query string or fragment; mirrored from internal/relay/dial.go#validateManagedURL), an intent member is absent, null or out of range (every member the schema requires is refused when absent or null, naming the field; explicit 0 is legal for key_epoch and predecessor; epoch and revision must be positive), or the body carries an unknown field. Details name the field.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "X-Tmesis-Node": {
+                "$ref": "#/components/headers/X-Tmesis-Node"
+              },
+              "X-Tmesis-Version": {
+                "$ref": "#/components/headers/X-Tmesis-Version"
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "managed_tag_unavailable: the intent could not be tagged under the pinned or fresh key, so nothing was written; retry. journal_unavailable: the journal is not open on this node.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "X-Tmesis-Node": {
+                "$ref": "#/components/headers/X-Tmesis-Node"
+              },
+              "X-Tmesis-Version": {
+                "$ref": "#/components/headers/X-Tmesis-Version"
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Every other status is the error envelope: 405 method_not_allowed (Allow names what works), 500 internal (request_id is in the node's log at ERROR), and any status a later v1 build adds.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "X-Tmesis-Node": {
+                "$ref": "#/components/headers/X-Tmesis-Node"
+              },
+              "X-Tmesis-Version": {
+                "$ref": "#/components/headers/X-Tmesis-Version"
+              }
+            }
+          }
+        },
+        "summary": "Apply one managed-relay grant, bound to a capture and versioned by revision"
+      }
+    },
+    "/api/v1/managed-relays/{mid}/resume": {
+      "post": {
+        "operationId": "resumeManagedRelay",
+        "parameters": [
+          {
+            "description": "The managed relay id: mrelay. followed by 1 to 128 characters of [A-Za-z0-9._-], starting alphanumeric. A global id, disjoint from the legacy relay grammar (docs/API.md 9.9g).",
+            "in": "path",
+            "name": "mid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ManagedResume"
+              }
+            }
+          },
+          "description": "The caller re-supplies the ORIGINAL APPLY INTENT plus the hold generation it read: the body cannot be assembled from the readback alone, which carries no kid, key_epoch or destination, so the operator retains those out of band. A guard that no longer matches is refused and writes nothing.",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManagedRelayRecord"
+                }
+              }
+            },
+            "description": "The grant's secret-free readback: the re-supplied intent proved to be the stored one, the hold lifted and the state committed. A 200 does NOT promise a leg is dialling at that instant: the reconcile runs detached and can complete with no target installed when the capture has no live session (internal/node/managedrelays.go#reconcileLocked); the grant then stays durable with no leg.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "X-Tmesis-Node": {
+                "$ref": "#/components/headers/X-Tmesis-Node"
+              },
+              "X-Tmesis-Version": {
+                "$ref": "#/components/headers/X-Tmesis-Version"
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "bad_request: the body is empty, is not JSON, or could not be read to the end. A body that parses and is wrong is 422.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "X-Tmesis-Node": {
+                "$ref": "#/components/headers/X-Tmesis-Node"
+              },
+              "X-Tmesis-Version": {
+                "$ref": "#/components/headers/X-Tmesis-Version"
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "unauthorized: the bearer admin token is missing, malformed or wrong (one message for all three). WWW-Authenticate: Bearer.",
+            "headers": {
+              "WWW-Authenticate": {
+                "$ref": "#/components/headers/WWW-Authenticate"
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "X-Tmesis-Node": {
+                "$ref": "#/components/headers/X-Tmesis-Node"
+              },
+              "X-Tmesis-Version": {
+                "$ref": "#/components/headers/X-Tmesis-Version"
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "not_found: no such managed relay on this node.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "X-Tmesis-Node": {
+                "$ref": "#/components/headers/X-Tmesis-Node"
+              },
+              "X-Tmesis-Version": {
+                "$ref": "#/components/headers/X-Tmesis-Version"
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "managed_conflict: the guard does not match (a second hold, a newer revision, or a retired grant). managed_target_unavailable: the capture is not live.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "X-Tmesis-Node": {
+                "$ref": "#/components/headers/X-Tmesis-Node"
+              },
+              "X-Tmesis-Version": {
+                "$ref": "#/components/headers/X-Tmesis-Version"
+              }
+            }
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "payload_too_large: the body is over 1 MiB. Only the size limit answers this.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "X-Tmesis-Node": {
+                "$ref": "#/components/headers/X-Tmesis-Node"
+              },
+              "X-Tmesis-Version": {
+                "$ref": "#/components/headers/X-Tmesis-Version"
+              }
+            }
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "unsupported_media_type: a Content-Type other than application/json. An absent header is accepted.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "X-Tmesis-Node": {
+                "$ref": "#/components/headers/X-Tmesis-Node"
+              },
+              "X-Tmesis-Version": {
+                "$ref": "#/components/headers/X-Tmesis-Version"
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "validation_failed: the {mid} is outside the managed id grammar, the destination is outside the managed RTMPS grammar (an rtmps:// URL with a parsable host, any written port decimal 1 to 65535, and a path of at least two non-empty segments; no user information, query string or fragment), an intent member is absent, null or out of range (every member the schema requires is refused when absent or null, naming the field; explicit 0 is legal for key_epoch, predecessor and hold_generation; epoch and revision must be positive), or the body carries an unknown field.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "X-Tmesis-Node": {
+                "$ref": "#/components/headers/X-Tmesis-Node"
+              },
+              "X-Tmesis-Version": {
+                "$ref": "#/components/headers/X-Tmesis-Version"
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "managed_tag_unavailable: the intent could not be tagged under the pinned key while proving it is the stored one, so nothing was written; retry. journal_unavailable: the journal is not open on this node.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "X-Tmesis-Node": {
+                "$ref": "#/components/headers/X-Tmesis-Node"
+              },
+              "X-Tmesis-Version": {
+                "$ref": "#/components/headers/X-Tmesis-Version"
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Every other status is the error envelope: 405 method_not_allowed (Allow names what works), 500 internal (request_id is in the node's log at ERROR), and any status a later v1 build adds.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "X-Tmesis-Node": {
+                "$ref": "#/components/headers/X-Tmesis-Node"
+              },
+              "X-Tmesis-Version": {
+                "$ref": "#/components/headers/X-Tmesis-Version"
+              }
+            }
+          }
+        },
+        "summary": "Resume one held managed-relay grant, guarded by the intent and hold generation"
       }
     },
     "/api/v1/media/edits": {
@@ -13931,7 +14916,7 @@
                 }
               }
             },
-            "description": "Stopped, for this stream and this publish session only. stopped is 0 when nothing was running, which is a success.",
+            "description": "Stopped, for this stream and this publish session only. stopped is 0 when nothing was running, which is a success. stopped counts the legacy legs: an unretired managed-relay grant is not stopped here, it stays durably held until a resume or a retire on its own route.",
             "headers": {
               "X-Request-Id": {
                 "$ref": "#/components/headers/X-Request-Id"

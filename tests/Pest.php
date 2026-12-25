@@ -23,6 +23,7 @@ use AlexHackney\Tmesis\Data\Node\HealthFull;
 use AlexHackney\Tmesis\Data\Node\NodeStats;
 use AlexHackney\Tmesis\Data\Preview\PreviewGrant;
 use AlexHackney\Tmesis\Data\Preview\PreviewGrantListResponse;
+use AlexHackney\Tmesis\Data\Relays\ManagedRelayRecord;
 use AlexHackney\Tmesis\Data\Relays\RelayListResponse;
 use AlexHackney\Tmesis\Data\Relays\RelayRecord;
 use AlexHackney\Tmesis\Data\Relays\RelayStopResponse;
@@ -52,15 +53,16 @@ pest()->extends(TestCase::class)->in('Contract');
 /**
  * Every operation this package wraps, with the DTO it decodes into.
  *
- * 55 of the 56 operations with no `x-tmesis-milestone`, no `x-tmesis-listener` and no
- * `x-tmesis-local-only` (the WHEP routes are off-listener since rc7 and are asserted
- * NOT wrapped; the ten artifact operations joined at tmesis `v0.5.0`; the four job
- * routes, the ten job artifact routes, the four preview grant routes and the two
- * marker routes at `v0.6.0`; `createMaster`, `purgeArtifact` and `purgeJobArtifact` at
- * `v0.8.0`; `setTranscodePause` and `getTranscodePause` at `v0.9.0`, whose third
- * route, `clearTranscodePause`, answers an empty `204` and so has no row here). The
- * `routes` leg holds this list to that: an operation in that set that is missing from
- * here fails there, so a route added upstream cannot go unwrapped quietly.
+ * 60 rows for the 61 operations, out of the document's 75, with no `x-tmesis-milestone`,
+ * no `x-tmesis-listener` and no `x-tmesis-local-only` (the WHEP routes are off-listener
+ * since rc7 and are asserted NOT wrapped; the ten artifact operations joined at tmesis
+ * `v0.5.0`; the four job routes, the ten job artifact routes, the four preview grant
+ * routes and the two marker routes at `v0.6.0`; `createMaster`, `purgeArtifact` and
+ * `purgeJobArtifact` at `v0.8.0`; `setTranscodePause` and `getTranscodePause` at
+ * `v0.9.0`, whose third route, `clearTranscodePause`, answers an empty `204` and so has
+ * no row here; the four managed relay routes at `v0.13.0`). The `routes` leg holds this
+ * list to that: an operation in that set that is missing from here fails there, so a
+ * route added upstream cannot go unwrapped quietly.
  *
  * The four names that are not their component's (NodeStats, StreamStats,
  * StreamEventList, StreamEvent) are the D5 deviation: the class reads correctly in a
@@ -132,6 +134,11 @@ function wrappedOperations(): array
         // tmesis v0.9.0: the told jobs pause (clearTranscodePause is a bodiless 204).
         'setTranscodePause' => ['setTranscodePause', JobPauseResponse::class],
         'getTranscodePause' => ['getTranscodePause', JobPauseResponse::class],
+        // tmesis v0.13.0: the admin managed relays.
+        'applyManagedRelay' => ['applyManagedRelay', ManagedRelayRecord::class],
+        'getManagedRelay' => ['getManagedRelay', ManagedRelayRecord::class],
+        'retireManagedRelay' => ['retireManagedRelay', ManagedRelayRecord::class],
+        'resumeManagedRelay' => ['resumeManagedRelay', ManagedRelayRecord::class],
     ];
 }
 

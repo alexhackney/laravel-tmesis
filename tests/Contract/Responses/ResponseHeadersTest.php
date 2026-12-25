@@ -189,9 +189,10 @@ it('holds the shared node headers on every admin response and on no WHEP row (v0
     // createMaster, purgeArtifact, purgeJobArtifact and the local-only armSealingDrain.
     // 66 since v0.9.0: the three jobs pause routes, each declaring a 401 that
     // references WWW-Authenticate and the three node headers like every admin row.
+    // 70 since v0.13.0: the four managed relay routes, held to the same rule.
     expect($adminResponses)->toBeGreaterThan(100)
         ->and($whepResponses)->toBeGreaterThan(8)
-        ->and($unauthorized)->toBe(66);
+        ->and($unauthorized)->toBe(70);
 });
 
 it('declares every required header with a string schema the document resolves', function (): void {

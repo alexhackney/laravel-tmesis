@@ -30,7 +30,7 @@ pest()->group('schemas-responses');
  * value as the PROVENANCE.md Tag row (decision D9); the tag string is written last,
  * together with the other tag sites, once tmesis has tagged.
  */
-const INVENTORY_MEASURED_AT = 'v0.12.0';
+const INVENTORY_MEASURED_AT = 'v0.13.0';
 
 /**
  * Schema `$defs` whose class does not carry the `$def`'s name.
@@ -122,6 +122,9 @@ const REQUEST_COMPONENT_EMITTERS = [
     'JobPauseRequest' => ['AlexHackney\Tmesis\Data\Jobs\JobPauseRequest', 'TranscodeJobs::setTranscodePause() sends JobPauseRequest::toArray() (v0.9.0), `until` always present (null is until cleared)'],
     'RelayInput' => ['AlexHackney\Tmesis\Data\Relays\RelayInput', 'Relays::createRelay() sends RelayInput::toArray(); StreamSpec::relays() renders one per entry'],
     'RelayPatch' => ['AlexHackney\Tmesis\Data\Relays\RelayPatch', 'Relays::updateRelay() sends RelayPatch::toArray()'],
+    // tmesis v0.13.0: the managed relay intent and its resume, both carrying the destination.
+    'ManagedApply' => ['AlexHackney\Tmesis\Data\Relays\ManagedApply', 'Relays::applyManagedRelay() sends ManagedApply::toArray(), the destination in full'],
+    'ManagedResume' => ['AlexHackney\Tmesis\Data\Relays\ManagedResume', 'Relays::resumeManagedRelay() sends ManagedResume::toArray(), the apply intent plus the hold generation'],
     'RevocationRequest' => ['AlexHackney\Tmesis\Resources\Streams', 'Streams::pushKeyRevocation() renders {streams: [...]} from its array argument; no class holds it'],
     'PlanRequest' => ['AlexHackney\Tmesis\Data\Artifacts\PlanRequest', 'Artifacts::replaceTransferPlan() sends PlanRequest::toArray(), the builder of the same name'],
     'PlanTarget' => ['AlexHackney\Tmesis\Data\Artifacts\PlanTarget', 'one entry of PlanRequest::targets(), rendered by PlanTarget::toArray()'],
@@ -393,8 +396,10 @@ it('models every component in the openapi document, response or request', functi
     // each a class of the same name: the edit family (EditCut, EditOperation, EditRange,
     // EditSpec, MediaEditRequest, MediaEditTargets, MediaEditAccepted) and JobEdit,
     // JobEditInput and JobEditRange, plus LastAttempt (Data/Artifacts) and
-    // RelayLastSession (Data/Relays).
-    expect($components)->toHaveCount(150)
+    // RelayLastSession (Data/Relays). 153 at the v0.13.0 tag: ManagedRelayRecord (a class
+    // of the same name under Data/Relays), and ManagedApply and ManagedResume
+    // (REQUEST_COMPONENT_EMITTERS).
+    expect($components)->toHaveCount(153)
         ->and($localOnly)->toBe(['FleetLeaveRequest', 'FleetLeaveResponse', 'LeaveObligation', 'SealingDrainResponse']);
 });
 
@@ -516,10 +521,12 @@ it('models every schema $def, or declares it pending with the tag it was measure
     // 80 at the v0.10.0 tag: TransferAttempt, the `last_attempt` object in transfer.failed
     // (the same shape as the component LastAttempt, DEF_CLASS_DEVIATIONS), and JobEdit,
     // JobEditInput and JobEditRange in job.completed (classes of the same name); the
-    // enum changes are properties, not $defs.
+    // enum changes are properties, not $defs. 81 at the v0.13.0 tag: SessionAttachment,
+    // the optional `capture` of stream.published, stream.unpublished and
+    // stream.input_returned (a class of the same name under Data/Webhooks).
     expect(TIER_TWO_PENDING)->toBe(['StreamLease'])
-        ->and(schemaDefs())->toHaveCount(80)
-        ->and(INVENTORY_MEASURED_AT)->toBe('v0.12.0');
+        ->and(schemaDefs())->toHaveCount(81)
+        ->and(INVENTORY_MEASURED_AT)->toBe('v0.13.0');
 });
 
 it('names a $def emitter only for a $def the schemas declare, with a written reason', function (): void {

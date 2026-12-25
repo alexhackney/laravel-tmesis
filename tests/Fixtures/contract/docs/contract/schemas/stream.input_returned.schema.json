@@ -2,6 +2,24 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$ref": "#/$defs/StreamInputReturned",
   "$defs": {
+    "SessionAttachment": {
+      "type": "object",
+      "properties": {
+        "kid": {
+          "type": "string",
+          "description": "The key id of the signed attachment."
+        },
+        "key_epoch": {
+          "type": "integer",
+          "description": "The key epoch of the signed attachment. Not the session epoch and not the fencing epoch."
+        }
+      },
+      "required": [
+        "kid",
+        "key_epoch"
+      ],
+      "additionalProperties": false
+    },
     "StreamInputReturned": {
       "type": "object",
       "properties": {
@@ -74,6 +92,10 @@
           "additionalProperties": {
             "type": "string"
           }
+        },
+        "capture": {
+          "$ref": "#/$defs/SessionAttachment",
+          "description": "The signed attachment the REJOINING publish carried: the key id and key epoch, which may differ from the session's first one. Absent when the rejoin carried no signed attachment."
         }
       },
       "required": [
