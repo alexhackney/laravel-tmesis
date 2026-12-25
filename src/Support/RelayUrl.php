@@ -21,11 +21,12 @@ final class RelayUrl
         $parts = parse_url($url);
 
         if ($parts === false || ! isset($parts['host'])) {
-            // Unparseable: return the scheme alone when there is one, and nothing
-            // else. Anything more risks passing a credential through.
-            $scheme = str_contains($url, '://') ? strstr($url, '://', true) : null;
-
-            return is_string($scheme) && $scheme !== '' ? $scheme.'://' : '';
+            // Unparseable: return the scheme alone when the string starts with an
+            // RFC 3986 scheme followed by `://`, and nothing else. Anything more
+            // risks passing a credential through.
+            return preg_match('/^([A-Za-z][A-Za-z0-9+.-]*):\/\//', $url, $matches) === 1
+                ? $matches[1].'://'
+                : '';
         }
 
         $redacted = '';

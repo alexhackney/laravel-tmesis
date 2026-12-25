@@ -33,6 +33,11 @@ the tmesis `v0.13.0` tag (`e0db26b`).
 - `stopRelays()`: since tmesis `v0.13.0` the node's `stopped` count covers legacy relay
   legs only. An unretired managed grant on the stream is held until a resume or a retire.
 
+### Fixed
+
+- Redacting a destination URL that cannot be parsed returns the scheme only when the string
+  starts with one, and otherwise nothing. It could return the text before a later `://`.
+
 ## [0.12.0] - 2026-12-15
 
 The tmesis `v0.12.0` contract (the accumulated `v0.10.0` to `v0.12.0` delta; openapi md5

@@ -2,8 +2,10 @@
 
 declare(strict_types=1);
 
+use AlexHackney\Tmesis\Client\NodeRegistry;
 use AlexHackney\Tmesis\Client\Transport;
 use AlexHackney\Tmesis\Data\ErrorResponse;
+use AlexHackney\Tmesis\Data\Node\NodeConfig;
 use AlexHackney\Tmesis\Data\Relays\ManagedApply;
 use AlexHackney\Tmesis\Data\Relays\ManagedRelayRecord;
 use AlexHackney\Tmesis\Data\Relays\ManagedResume;
@@ -12,15 +14,21 @@ use AlexHackney\Tmesis\Exceptions\ConflictException;
 use AlexHackney\Tmesis\Exceptions\ConnectionException;
 use AlexHackney\Tmesis\Exceptions\ErrorMap;
 use AlexHackney\Tmesis\Exceptions\InsecureTransportException;
+use AlexHackney\Tmesis\Exceptions\InvalidConfigurationException;
 use AlexHackney\Tmesis\Exceptions\TmesisException;
 use AlexHackney\Tmesis\Exceptions\UnavailableException;
 use AlexHackney\Tmesis\Exceptions\ValidationException;
 use AlexHackney\Tmesis\Facades\Tmesis;
 use AlexHackney\Tmesis\Keys\KeyEpoch;
 use AlexHackney\Tmesis\Keys\SessionEpoch;
+use AlexHackney\Tmesis\Resources\Relays;
+use AlexHackney\Tmesis\Support\RelayUrl;
+use AlexHackney\Tmesis\Testing\FakeRelaysResource;
 use AlexHackney\Tmesis\Tests\TestCase;
+use GuzzleHttp\Psr7\Response as Psr7Response;
 use Illuminate\Http\Client\ConnectionException as LaravelConnectionException;
 use Illuminate\Http\Client\Request;
+use Illuminate\Http\Client\RequestException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -35,10 +43,18 @@ const MANAGED_LEAK_URL = 'rtmps://zq7host.example.com:1935/zq7app/zq7key';
 
 const MANAGED_LEAK_TOKEN = 'zq7token';
 
+const MANAGED_LEAK_WEBHOOK_SECRET = 'zq7webhook';
+
+const MANAGED_LEAK_HOOK_SECRET = 'zq7hook';
+
+const MANAGED_LEAK_KEYTERMS_SECRET = 'zq7keyterms';
+
+const MANAGED_LEAK_BAD_MID = 'rtmps://live.example.com/app/zq7key';
+
 const MANAGED_LEAK_NEEDLE = 'zq7';
 
 // The parts that stay secret after the destination is redacted to scheme, host, port.
-const MANAGED_LEAK_SECRETS = ['zq7app', 'zq7key', 'zq7token'];
+const MANAGED_LEAK_SECRETS = ['zq7app', 'zq7key', 'zq7token', 'zq7webhook', 'zq7hook', 'zq7keyterms'];
 
 const MANAGED_LEAK_MID = 'mrelay.show-1.ingest';
 
@@ -260,10 +276,11 @@ it('lets nothing else thrown while sending escape with the request', function (C
 ]);
 
 it('maps a response Laravel throws itself the same way', function (): void {
-    // A host app that turns Guzzle's http_errors back on: Laravel then throws its
-    // RequestException, whose message quotes the response body.
-    Http::globalOptions(['http_errors' => true]);
-    Http::fake(['*' => Http::response(managedLeakEcho('managed_conflict'), 409)]);
+    // A send that throws Laravel's RequestException directly, whose message quotes
+    // the response body.
+    Http::fake(['*' => fn () => throw new RequestException(new Response(
+        new Psr7Response(409, ['Content-Type' => 'application/json'], (string) json_encode(managedLeakEcho('managed_conflict'))),
+    ))]);
 
     $e = managedLeakThrown('applyManagedRelay');
 
@@ -273,6 +290,89 @@ it('maps a response Laravel throws itself the same way', function (): void {
         ->and($e->getPrevious())->toBeNull()
         ->and($e->getMessage())->toBe('The Tmesis node answered 409 (managed_conflict).');
 });
+
+it('keeps a secret passed as the relay id out of the trace', function (string $operation, bool $useFake): void {
+    if ($useFake) {
+        Tmesis::fake();
+    }
+
+    $relays = Tmesis::node()->relays();
+    $intent = ['show-1', 'sess-1', SessionEpoch::fromInt(3), '2026-08', KeyEpoch::fromInt(7), 2, 1, MANAGED_LEAK_URL];
+
+    try {
+        match ($operation) {
+            'applyManagedRelay' => $relays->applyManagedRelay(MANAGED_LEAK_BAD_MID, ManagedApply::make(...$intent)),
+            'getManagedRelay' => $relays->getManagedRelay(MANAGED_LEAK_BAD_MID),
+            'retireManagedRelay' => $relays->retireManagedRelay(MANAGED_LEAK_BAD_MID),
+            'resumeManagedRelay' => $relays->resumeManagedRelay(MANAGED_LEAK_BAD_MID, ManagedResume::make(...$intent, holdGeneration: 4)),
+            default => throw new RuntimeException("No operation [{$operation}]."),
+        };
+        $this->fail('Expected an exception.');
+    } catch (InvalidConfigurationException $e) {
+        $trace = (string) json_encode($e->getTrace(), JSON_PARTIAL_OUTPUT_ON_ERROR);
+
+        expect($trace)->not->toContain(MANAGED_LEAK_NEEDLE)
+            ->and((string) $e)->not->toContain(MANAGED_LEAK_NEEDLE);
+
+        foreach (managedLeakDumps($e) as $how => $dump) {
+            foreach (MANAGED_LEAK_SECRETS as $secret) {
+                expect(str_contains($dump, $secret))->toBeFalse("The {$how} dump carries {$secret}.");
+            }
+        }
+    }
+})->with(MANAGED_LEAK_OPERATIONS)->with(['real' => false, 'fake' => true]);
+
+it('keeps node secrets out of the trace when the node url or token is blank', function (string $operation, string $blankKey): void {
+    config()->set('tmesis.nodes.'.TestCase::NODE.'.webhook_secret', MANAGED_LEAK_WEBHOOK_SECRET);
+    config()->set('tmesis.nodes.'.TestCase::NODE.'.hook_secret', MANAGED_LEAK_HOOK_SECRET);
+    config()->set('tmesis.nodes.'.TestCase::NODE.'.keyterms_hook_secret', MANAGED_LEAK_KEYTERMS_SECRET);
+    config()->set('tmesis.nodes.'.TestCase::NODE.'.'.$blankKey, '');
+    Http::fake();
+
+    $e = managedLeakThrown($operation);
+
+    managedLeakAssertClean($e);
+
+    expect($e)->toBeInstanceOf(InvalidConfigurationException::class)
+        ->and($e->getPrevious())->toBeNull()
+        ->and($e->getMessage())->toBe('The config key [tmesis.nodes.'.TestCase::NODE.'.'.$blankKey.'] is required and is not set.');
+
+    foreach (managedLeakFrames($e) as $frame) {
+        expect($frame['class'] ?? null)->not->toBe(NodeRegistry::class);
+
+        foreach ($frame['args'] ?? [] as $argument) {
+            expect($argument instanceof NodeConfig)->toBeFalse();
+        }
+    }
+
+    Http::assertNothingSent();
+})->with(MANAGED_LEAK_OPERATIONS)->with(['blank url' => 'url', 'blank token' => 'token']);
+
+it('leaves a blank node url trace untouched on every other call', function (): void {
+    config()->set('tmesis.nodes.'.TestCase::NODE.'.url', '');
+    Http::fake();
+
+    try {
+        Tmesis::node()->relays()->listRelays('show-1');
+        $this->fail('Expected an exception.');
+    } catch (InvalidConfigurationException $e) {
+        $classes = array_column(managedLeakFrames($e), 'class');
+
+        expect($classes)->toContain(NodeRegistry::class);
+    }
+});
+
+it('redacts unparseable relay urls to an RFC 3986 scheme prefix only', function (string $url, string $expected): void {
+    expect(RelayUrl::redact($url))->toBe($expected);
+})->with([
+    'single slash with fallback url in query' => ['rtmps:/zq7app/zq7key?fallback=rtmps://backup.example.com', ''],
+    'userinfo with next url in query' => ['zq7user:zq7pass@host.example.com/path?next=https://other.example.com', ''],
+    'scheme only' => ['srt://', 'srt://'],
+    'scheme with plus' => ['srt+tls://', 'srt+tls://'],
+    'scheme with dash and dot' => ['rtmp-1.0://', 'rtmp-1.0://'],
+    'leading digit is not a scheme' => ['123://', ''],
+    'empty scheme' => ['://', ''],
+]);
 
 it('logs nothing on apply or resume, success or failure', function (string $operation): void {
     Log::spy();
@@ -299,7 +399,8 @@ it('refuses cleartext to a remote host in production, sending nothing and naming
     $e = managedLeakThrown($operation);
 
     managedLeakAssertClean($e);
-    expect($e)->toBeInstanceOf(InsecureTransportException::class);
+    expect($e)->toBeInstanceOf(InsecureTransportException::class)
+        ->and($e->node())->toBe(TestCase::NODE);
     Http::assertNothingSent();
 })->with(MANAGED_LEAK_OPERATIONS);
 
@@ -318,6 +419,16 @@ it('marks every parameter that receives a request or error body as sensitive', f
     [Transport::class, 'sendJson', 'body'],
     [Transport::class, 'send', 'send'],
     [ErrorMap::class, 'toException', 'body'],
+    [ErrorMap::class, 'toException', 'headers'],
+    [Relays::class, 'guardManagedRelayId', 'mid'],
+    [Relays::class, 'applyManagedRelay', 'mid'],
+    [Relays::class, 'getManagedRelay', 'mid'],
+    [Relays::class, 'retireManagedRelay', 'mid'],
+    [Relays::class, 'resumeManagedRelay', 'mid'],
+    [FakeRelaysResource::class, 'applyManagedRelay', 'mid'],
+    [FakeRelaysResource::class, 'getManagedRelay', 'mid'],
+    [FakeRelaysResource::class, 'retireManagedRelay', 'mid'],
+    [FakeRelaysResource::class, 'resumeManagedRelay', 'mid'],
 ]);
 
 it('leaves every other call as it was', function (): void {

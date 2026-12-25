@@ -13,6 +13,7 @@ use AlexHackney\Tmesis\Data\Relays\RelayPatch;
 use AlexHackney\Tmesis\Data\Relays\RelayRecord;
 use AlexHackney\Tmesis\Data\Relays\RelayStopResponse;
 use AlexHackney\Tmesis\Resources\Relays;
+use SensitiveParameter;
 
 /**
  * Relay reads and writes, answered from FakeTmesis's canned data.
@@ -91,7 +92,7 @@ class FakeRelaysResource extends Relays
      * after an apply does not reflect it.
      */
 
-    public function applyManagedRelay(string $mid, ManagedApply $apply): ManagedRelayRecord
+    public function applyManagedRelay(#[SensitiveParameter] string $mid, ManagedApply $apply): ManagedRelayRecord
     {
         self::guardManagedRelayId($mid);
 
@@ -108,7 +109,7 @@ class FakeRelaysResource extends Relays
         ]);
     }
 
-    public function getManagedRelay(string $mid): ManagedRelayRecord
+    public function getManagedRelay(#[SensitiveParameter] string $mid): ManagedRelayRecord
     {
         self::guardManagedRelayId($mid);
 
@@ -117,7 +118,7 @@ class FakeRelaysResource extends Relays
         return self::cannedGrant($mid);
     }
 
-    public function retireManagedRelay(string $mid): ManagedRelayRecord
+    public function retireManagedRelay(#[SensitiveParameter] string $mid): ManagedRelayRecord
     {
         self::guardManagedRelayId($mid);
 
@@ -131,7 +132,7 @@ class FakeRelaysResource extends Relays
         ]);
     }
 
-    public function resumeManagedRelay(string $mid, ManagedResume $resume): ManagedRelayRecord
+    public function resumeManagedRelay(#[SensitiveParameter] string $mid, ManagedResume $resume): ManagedRelayRecord
     {
         self::guardManagedRelayId($mid);
 

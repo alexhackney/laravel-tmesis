@@ -14,6 +14,7 @@ use AlexHackney\Tmesis\Data\Relays\RelayPatch;
 use AlexHackney\Tmesis\Data\Relays\RelayRecord;
 use AlexHackney\Tmesis\Data\Relays\RelayStopResponse;
 use AlexHackney\Tmesis\Exceptions\InvalidConfigurationException;
+use SensitiveParameter;
 
 /**
  * Relays: this stream's forward destinations. Method names are the openapi
@@ -140,7 +141,7 @@ class Relays
      * On this and the three routes below an exception never quotes the node or the
      * request: see Transport::withRedactedErrors(). Branch on `code()`.
      */
-    public function applyManagedRelay(string $mid, ManagedApply $apply): ManagedRelayRecord
+    public function applyManagedRelay(#[SensitiveParameter] string $mid, ManagedApply $apply): ManagedRelayRecord
     {
         self::guardManagedRelayId($mid);
 
@@ -153,7 +154,7 @@ class Relays
     /**
      * GET /api/v1/managed-relays/:mid: one grant, a retired one included.
      */
-    public function getManagedRelay(string $mid): ManagedRelayRecord
+    public function getManagedRelay(#[SensitiveParameter] string $mid): ManagedRelayRecord
     {
         self::guardManagedRelayId($mid);
 
@@ -166,7 +167,7 @@ class Relays
      * DELETE /api/v1/managed-relays/:mid: retire one grant. It stays readable, and a
      * second retire answers the same state.
      */
-    public function retireManagedRelay(string $mid): ManagedRelayRecord
+    public function retireManagedRelay(#[SensitiveParameter] string $mid): ManagedRelayRecord
     {
         self::guardManagedRelayId($mid);
 
@@ -179,7 +180,7 @@ class Relays
      * POST /api/v1/managed-relays/:mid/resume: lift the hold on a grant, guarded by the
      * original intent and the hold generation that was read.
      */
-    public function resumeManagedRelay(string $mid, ManagedResume $resume): ManagedRelayRecord
+    public function resumeManagedRelay(#[SensitiveParameter] string $mid, ManagedResume $resume): ManagedRelayRecord
     {
         self::guardManagedRelayId($mid);
 
@@ -193,7 +194,7 @@ class Relays
      * An id outside the managed grammar, refused before the request. The text is fixed
      * and echoes no input. Shared with FakeRelaysResource.
      */
-    public static function guardManagedRelayId(string $mid): void
+    public static function guardManagedRelayId(#[SensitiveParameter] string $mid): void
     {
         if (preg_match('/^mrelay\.[A-Za-z0-9][A-Za-z0-9._-]{0,127}\z/', $mid) === 1) {
             return;

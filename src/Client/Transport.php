@@ -274,7 +274,17 @@ class Transport
      */
     private function send(#[SensitiveParameter] callable $send): Response
     {
-        $request = $this->request();
+        try {
+            $request = $this->request();
+        } catch (InvalidConfigurationException $e) {
+            if (! $this->redactsErrors) {
+                throw $e;
+            }
+
+            $class = $e::class;
+
+            throw new $class($e->getMessage());
+        }
 
         try {
             $response = $send($request);
