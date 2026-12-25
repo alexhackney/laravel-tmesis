@@ -425,6 +425,7 @@ class Transport
 
     /**
      * @throws InsecureTransportException
+     * @throws InvalidConfigurationException on a blank node url or token, or a refused tmesis.http.verify value
      */
     private function request(): PendingRequest
     {
