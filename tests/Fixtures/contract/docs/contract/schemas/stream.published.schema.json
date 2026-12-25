@@ -38,6 +38,24 @@
       ],
       "additionalProperties": false
     },
+    "SessionAttachment": {
+      "type": "object",
+      "properties": {
+        "kid": {
+          "type": "string",
+          "description": "The key id of the signed attachment."
+        },
+        "key_epoch": {
+          "type": "integer",
+          "description": "The key epoch of the signed attachment. Not the session epoch and not the fencing epoch."
+        }
+      },
+      "required": [
+        "kid",
+        "key_epoch"
+      ],
+      "additionalProperties": false
+    },
     "StreamPublished": {
       "type": "object",
       "properties": {
@@ -114,6 +132,10 @@
           "additionalProperties": {
             "type": "string"
           }
+        },
+        "capture": {
+          "$ref": "#/$defs/SessionAttachment",
+          "description": "The signed attachment the session was published under: the key id and key epoch. Absent when the publish carried no signed attachment (a dual-accept or open-posture key)."
         }
       },
       "required": [

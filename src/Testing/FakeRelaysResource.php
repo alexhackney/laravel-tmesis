@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace AlexHackney\Tmesis\Testing;
 
+use AlexHackney\Tmesis\Data\Relays\ManagedApply;
+use AlexHackney\Tmesis\Data\Relays\ManagedRelayRecord;
+use AlexHackney\Tmesis\Data\Relays\ManagedResume;
 use AlexHackney\Tmesis\Data\Relays\RelayInput;
 use AlexHackney\Tmesis\Data\Relays\RelayListResponse;
 use AlexHackney\Tmesis\Data\Relays\RelayPatch;
@@ -81,5 +84,101 @@ class FakeRelaysResource extends Relays
         $this->fake->record('stopRelays', $this->node, ['streamId' => $streamId]);
 
         return $this->fake->stoppedRelays($streamId);
+    }
+
+    /*
+     * The four managed-relay calls answer a canned record and keep no state: a get
+     * after an apply does not reflect it.
+     */
+
+    public function applyManagedRelay(string $mid, ManagedApply $apply): ManagedRelayRecord
+    {
+        self::guardManagedRelayId($mid);
+
+        $intent = $apply->toRedactedArray();
+
+        $this->fake->record('applyManagedRelay', $this->node, ['mid' => $mid, ...$intent]);
+
+        return self::cannedGrant($mid, [
+            'stream' => $intent['stream'],
+            'session_id' => $intent['session_id'],
+            'epoch' => $intent['epoch'],
+            'revision' => $intent['revision'],
+            'predecessor' => $intent['predecessor'],
+        ]);
+    }
+
+    public function getManagedRelay(string $mid): ManagedRelayRecord
+    {
+        self::guardManagedRelayId($mid);
+
+        $this->fake->record('getManagedRelay', $this->node, ['mid' => $mid]);
+
+        return self::cannedGrant($mid);
+    }
+
+    public function retireManagedRelay(string $mid): ManagedRelayRecord
+    {
+        self::guardManagedRelayId($mid);
+
+        $this->fake->record('retireManagedRelay', $this->node, ['mid' => $mid]);
+
+        return self::cannedGrant($mid, [
+            'state' => ManagedRelayRecord::STATE_STOPPED,
+            'stop_code' => ManagedRelayRecord::STOP_CODE_NEVER_DISPATCHED,
+            'retired' => true,
+            'retired_at' => '2026-01-01T00:00:00Z',
+        ]);
+    }
+
+    public function resumeManagedRelay(string $mid, ManagedResume $resume): ManagedRelayRecord
+    {
+        self::guardManagedRelayId($mid);
+
+        $intent = $resume->toRedactedArray();
+
+        $this->fake->record('resumeManagedRelay', $this->node, ['mid' => $mid, ...$intent]);
+
+        return self::cannedGrant($mid, [
+            'stream' => $intent['stream'],
+            'session_id' => $intent['session_id'],
+            'epoch' => $intent['epoch'],
+            'revision' => $intent['revision'],
+            'predecessor' => $intent['predecessor'],
+            'hold_generation' => $intent['hold_generation'],
+            'visible_state' => ManagedRelayRecord::VISIBLE_STATE_RESUMED,
+        ]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $values  what this call changes
+     */
+    private static function cannedGrant(string $mid, array $values = []): ManagedRelayRecord
+    {
+        return ManagedRelayRecord::fromArray([
+            'id' => $mid,
+            'stream' => 'fake-stream',
+            'session_id' => 'fake-session',
+            'epoch' => 1,
+            'revision' => 1,
+            'predecessor' => 0,
+            'state' => ManagedRelayRecord::STATE_ACTIVE,
+            'stop_code' => ManagedRelayRecord::STOP_CODE_NONE,
+            'stop_proof' => ManagedRelayRecord::STOP_PROOF_NONE,
+            'stop_proof_attempt' => 0,
+            'crash_proof_unavailable' => false,
+            'held' => false,
+            'hold_generation' => 0,
+            'dispatch_generation' => 0,
+            'pipeline' => '',
+            'visible_state' => ManagedRelayRecord::VISIBLE_STATE_NONE,
+            'fault_code' => ManagedRelayRecord::FAULT_CODE_NONE,
+            'observed_sequence' => 0,
+            'retired' => false,
+            'retired_at' => null,
+            'created_at' => '2026-01-01T00:00:00Z',
+            'updated_at' => '2026-01-01T00:00:00Z',
+            ...$values,
+        ]);
     }
 }

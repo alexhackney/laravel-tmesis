@@ -2,6 +2,24 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$ref": "#/$defs/StreamUnpublished",
   "$defs": {
+    "SessionAttachment": {
+      "type": "object",
+      "properties": {
+        "kid": {
+          "type": "string",
+          "description": "The key id of the signed attachment."
+        },
+        "key_epoch": {
+          "type": "integer",
+          "description": "The key epoch of the signed attachment. Not the session epoch and not the fencing epoch."
+        }
+      },
+      "required": [
+        "kid",
+        "key_epoch"
+      ],
+      "additionalProperties": false
+    },
     "StreamUnpublished": {
       "type": "object",
       "properties": {
@@ -66,6 +84,10 @@
           "additionalProperties": {
             "type": "string"
           }
+        },
+        "capture": {
+          "$ref": "#/$defs/SessionAttachment",
+          "description": "The signed attachment the session's publish carried: the key id and key epoch. Absent when this teardown had no signed attachment to report: a dual-accept or open-posture publish; a restored hold that ended without a publisher rejoining; or a restarted session whose rejoin was unguarded even though the session's first publish carried a signed attachment."
         }
       },
       "required": [

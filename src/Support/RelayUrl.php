@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace AlexHackney\Tmesis\Support;
 
+use SensitiveParameter;
+
 /**
  * Redacts a relay destination URL to scheme, host and port.
  *
@@ -14,7 +16,7 @@ namespace AlexHackney\Tmesis\Support;
  */
 final class RelayUrl
 {
-    public static function redact(string $url): string
+    public static function redact(#[SensitiveParameter] string $url): string
     {
         $parts = parse_url($url);
 

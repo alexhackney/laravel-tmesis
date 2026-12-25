@@ -30,11 +30,14 @@ use AlexHackney\Tmesis\Data\Jobs\TranscriptOpts;
 use AlexHackney\Tmesis\Data\Markers\MarkerRequest;
 use AlexHackney\Tmesis\Data\Preview\PreviewGrantInput;
 use AlexHackney\Tmesis\Data\Preview\PreviewGrantPatch;
+use AlexHackney\Tmesis\Data\Relays\ManagedApply;
+use AlexHackney\Tmesis\Data\Relays\ManagedResume;
 use AlexHackney\Tmesis\Data\Relays\RelayInput;
 use AlexHackney\Tmesis\Data\Relays\RelayPatch;
 use AlexHackney\Tmesis\Data\Streams\StreamSpec;
 use AlexHackney\Tmesis\Facades\Tmesis;
 use AlexHackney\Tmesis\Keys\KeyEpoch;
+use AlexHackney\Tmesis\Keys\SessionEpoch;
 use AlexHackney\Tmesis\Resources\Streams;
 use AlexHackney\Tmesis\Tests\Contract\ContractDir;
 use AlexHackney\Tmesis\Tests\Contract\Support\SchemaValidator;
@@ -264,6 +267,16 @@ function clientCalls(): array
         'updateRelay park' => ['updateRelay', fn () => Tmesis::node()->relays()->updateRelay('show-2041-main', 'yt-main', RelayPatch::make(enabled: false))],
         'deleteRelay' => ['deleteRelay', fn () => Tmesis::node()->relays()->deleteRelay('show-2041-main', 'yt-main')],
         'stopRelays' => ['stopRelays', fn () => Tmesis::node()->relays()->stopRelays('show-2041-main')],
+        // tmesis v0.13.0: managed relays. Key epoch 0, predecessor 0 and hold generation
+        // 0 are values: each member is required, so a dropped zero fails the component.
+        'applyManagedRelay zero key epoch and predecessor' => ['applyManagedRelay', fn () => Tmesis::node()->relays()->applyManagedRelay('mrelay.show-2041-main', ManagedApply::make(
+            'show-2041-main', 'session-2041', SessionEpoch::fromInt(1), '2026-08', KeyEpoch::fromInt(0), 1, 0, 'rtmps://live.example.com/app/made-up-key',
+        ))],
+        'getManagedRelay' => ['getManagedRelay', fn () => Tmesis::node()->relays()->getManagedRelay('mrelay.show-2041-main')],
+        'retireManagedRelay' => ['retireManagedRelay', fn () => Tmesis::node()->relays()->retireManagedRelay('mrelay.show-2041-main')],
+        'resumeManagedRelay zero hold generation' => ['resumeManagedRelay', fn () => Tmesis::node()->relays()->resumeManagedRelay('mrelay.show-2041-main', ManagedResume::make(
+            'show-2041-main', 'session-2041', SessionEpoch::fromInt(1), '2026-08', KeyEpoch::fromInt(0), 1, 0, 'rtmps://live.example.com/app/made-up-key', 0,
+        ))],
         'listArtifacts bare' => ['listArtifacts', fn () => Tmesis::node()->artifacts()->listArtifacts('show-2041-main')],
         'listArtifacts paged' => ['listArtifacts', fn () => Tmesis::node()->artifacts()->listArtifacts('show-2041-main', 50, 'opaque-cursor')],
         'getArtifact' => ['getArtifact', fn () => Tmesis::node()->artifacts()->getArtifact('show-2041-main', LEG_GENERATION)],
@@ -786,7 +799,8 @@ it('is strict: every request component refuses a field it does not name', functi
     // v0.8.0: MasterRequest, the told master's body, joined the v0.6.0 thirty-one.
     // Thirty-three since v0.9.0: JobPauseRequest, the jobs pause body. Thirty-nine since
     // v0.10.0: the edit request, MediaEditRequest, and the five it reaches (EditCut,
-    // EditOperation, EditRange, EditSpec, MediaEditTargets).
+    // EditOperation, EditRange, EditSpec, MediaEditTargets). Forty-one since v0.13.0:
+    // ManagedApply and ManagedResume, the managed relay bodies.
     expect(array_keys($requestComponents))->toBe([
         'AudioOpts',
         'AuthorizationBundle', 'AuthorizationRequest', 'CaptionsSpec', 'CreateStreamRequest',
@@ -794,6 +808,7 @@ it('is strict: every request component refuses a field it does not name', functi
         'FallbackSpec',
         'IngestRecordingSpec', 'InitialAuthorization',
         'JobPauseRequest', 'JobSignedTarget', 'JobSource', 'JobTarget', 'MP4Opts',
+        'ManagedApply', 'ManagedResume',
         'MarkerRequest', 'MasterRequest', 'MediaEditRequest', 'MediaEditTargets',
         'OverrideRequest', 'PartAuthorization',
         'PlanRequest', 'PlanTarget',
@@ -808,6 +823,7 @@ it('is strict: every request component refuses a field it does not name', functi
     // The smallest body each one accepts: every required field, nothing else.
     $signed = ['method' => 'PUT', 'url' => 'https://archive.example.net/k', 'headers' => new stdClass, 'expires_at' => '2026-09-22T22:30:00.000Z'];
     $bundle = ['put' => null, 'initiate' => null, 'parts' => null, 'complete' => null, 'abort' => null, 'head' => null];
+    $intent = ['stream' => 'show-2041-main', 'session_id' => 'session-2041', 'epoch' => 1, 'kid' => '2026-08', 'key_epoch' => 0, 'revision' => 1, 'predecessor' => 0, 'destination' => 'rtmps://live.example.com/app/made-up-key'];
     $minimalBodies = [
         'CreateStreamRequest' => ['id' => 'show-2041-main'],
         'RelayInput' => ['url' => 'rtmp://live.example.test/app/key'],
@@ -835,6 +851,8 @@ it('is strict: every request component refuses a field it does not name', functi
         'EditSpec' => ['operations' => []],
         'MediaEditTargets' => ['media_edit' => ['id' => 't']],
         'MediaEditRequest' => ['source' => new stdClass, 'operations' => [], 'targets' => ['media_edit' => ['id' => 't']]],
+        'ManagedApply' => $intent,
+        'ManagedResume' => [...$intent, 'hold_generation' => 0],
     ];
 
     $validator = SchemaValidator::forOpenApi();
@@ -877,6 +895,18 @@ it('is strict: every request component refuses a field it does not name', functi
     // JobPauseRequest's `until` is a REQUIRED key (null allowed): a body without it is
     // refused, which is why toArray() always carries it (tmesis v0.9.0).
     expect($validator->isValid((object) ['reason' => 'show'], '/components/schemas/JobPauseRequest'))->toBeFalse();
+
+    // tmesis v0.13.0: every member of the managed relay bodies is required and none is
+    // nullable, so absent and null are each refused, the zero-valued members included.
+    foreach (['ManagedApply', 'ManagedResume'] as $name) {
+        foreach (array_keys($minimalBodies[$name]) as $member) {
+            $absent = $minimalBodies[$name];
+            unset($absent[$member]);
+
+            expect($validator->isValid((object) $absent, '/components/schemas/'.$name))->toBeFalse("{$name} without {$member} validated.")
+                ->and($validator->isValid((object) [...$minimalBodies[$name], $member => null], '/components/schemas/'.$name))->toBeFalse("{$name} with a null {$member} validated.");
+        }
+    }
 });
 
 /**

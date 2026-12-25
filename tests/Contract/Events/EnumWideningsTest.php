@@ -14,6 +14,7 @@ use AlexHackney\Tmesis\Data\Jobs\Spec;
 use AlexHackney\Tmesis\Data\Node\Stats\IdentitySnapshot;
 use AlexHackney\Tmesis\Data\Node\Stats\IntegrationSnapshot;
 use AlexHackney\Tmesis\Data\Node\Stats\VideoEngineSnapshot;
+use AlexHackney\Tmesis\Data\Relays\ManagedRelayRecord;
 use AlexHackney\Tmesis\Data\Streams\Stats\DeliverySnapshot;
 use AlexHackney\Tmesis\Data\Streams\Stats\RecordingSnapshot;
 use AlexHackney\Tmesis\Data\Streams\Stats\SessionSnapshot;
@@ -227,4 +228,21 @@ it('spells every closed set the stats and node blocks gained as enums (v0.10.0)'
         ->and($sorted(VideoEngineSnapshot::ACCELERATORS))->toBe($enum('VideoEngineSnapshot', 'accelerator'))
         ->and($sorted(VideoEngineSnapshot::PLACEMENTS))->toBe($enum('VideoEngineSnapshot', 'placement'))
         ->and($sorted(VideoEngineSnapshot::REQUESTED))->toBe($enum('VideoEngineSnapshot', 'requested'));
+});
+
+it('spells every closed set of the managed relay record (v0.13.0)', function (): void {
+    $components = ContractDir::readJson(ContractDir::openapi())['components']['schemas'];
+
+    $enum = static function (string $property) use ($components): array {
+        $values = $components['ManagedRelayRecord']['properties'][$property]['enum'];
+        sort($values);
+
+        return $values;
+    };
+
+    expect(constantsWithPrefix(ManagedRelayRecord::class, 'STATE_'))->toBe($enum('state'))
+        ->and(constantsWithPrefix(ManagedRelayRecord::class, 'STOP_CODE_'))->toBe($enum('stop_code'))
+        ->and(constantsWithPrefix(ManagedRelayRecord::class, 'STOP_PROOF_'))->toBe($enum('stop_proof'))
+        ->and(constantsWithPrefix(ManagedRelayRecord::class, 'VISIBLE_STATE_'))->toBe($enum('visible_state'))
+        ->and(constantsWithPrefix(ManagedRelayRecord::class, 'FAULT_CODE_'))->toBe($enum('fault_code'));
 });

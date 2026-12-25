@@ -14,5 +14,9 @@
   "labels": {
     "show_id": "2041",
     "site": "csn"
+  },
+  "capture": {
+    "kid": "2026-08",
+    "key_epoch": 7
   }
 }

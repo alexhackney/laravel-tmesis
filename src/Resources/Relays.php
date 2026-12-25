@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace AlexHackney\Tmesis\Resources;
 
 use AlexHackney\Tmesis\Client\Transport;
+use AlexHackney\Tmesis\Data\Relays\ManagedApply;
+use AlexHackney\Tmesis\Data\Relays\ManagedRelayRecord;
+use AlexHackney\Tmesis\Data\Relays\ManagedResume;
 use AlexHackney\Tmesis\Data\Relays\RelayInput;
 use AlexHackney\Tmesis\Data\Relays\RelayListResponse;
 use AlexHackney\Tmesis\Data\Relays\RelayPatch;
@@ -116,13 +119,89 @@ class Relays
      * POST /api/v1/streams/:id/relays/stop: stop every destination on this stream.
      *
      * Stops them, it does not delete them: they stay on the record and start again
-     * with the next session. `stopped()` is how many were actually running, and zero
-     * is a success.
+     * with the next session. `stopped()` is how many of those legs were actually
+     * running, and zero is a success.
+     *
+     * Since tmesis `v0.13.0`, `stopped()` counts the legacy legs only. An unretired
+     * managed grant on the stream is held, not stopped, until a resume or a retire.
      */
     public function stopRelays(string $streamId): RelayStopResponse
     {
         return RelayStopResponse::fromArray(
             $this->transport->post($this->transport->path('/api/v1/streams/%s/relays/stop', $streamId))->body
+        );
+    }
+
+    /**
+     * PUT /api/v1/managed-relays/:mid: create a managed grant, or move it to the next
+     * revision. An exact replay of the stored intent answers the readback and starts
+     * no second writer.
+     *
+     * On this and the three routes below an exception never quotes the node or the
+     * request: see Transport::withRedactedErrors(). Branch on `code()`.
+     */
+    public function applyManagedRelay(string $mid, ManagedApply $apply): ManagedRelayRecord
+    {
+        self::guardManagedRelayId($mid);
+
+        return ManagedRelayRecord::fromArray($this->transport->withRedactedErrors()->put(
+            $this->transport->path('/api/v1/managed-relays/%s', $mid),
+            $apply->toArray(),
+        )->body);
+    }
+
+    /**
+     * GET /api/v1/managed-relays/:mid: one grant, a retired one included.
+     */
+    public function getManagedRelay(string $mid): ManagedRelayRecord
+    {
+        self::guardManagedRelayId($mid);
+
+        return ManagedRelayRecord::fromArray($this->transport->withRedactedErrors()->get(
+            $this->transport->path('/api/v1/managed-relays/%s', $mid)
+        ));
+    }
+
+    /**
+     * DELETE /api/v1/managed-relays/:mid: retire one grant. It stays readable, and a
+     * second retire answers the same state.
+     */
+    public function retireManagedRelay(string $mid): ManagedRelayRecord
+    {
+        self::guardManagedRelayId($mid);
+
+        return ManagedRelayRecord::fromArray($this->transport->withRedactedErrors()->delete(
+            $this->transport->path('/api/v1/managed-relays/%s', $mid)
+        )->body);
+    }
+
+    /**
+     * POST /api/v1/managed-relays/:mid/resume: lift the hold on a grant, guarded by the
+     * original intent and the hold generation that was read.
+     */
+    public function resumeManagedRelay(string $mid, ManagedResume $resume): ManagedRelayRecord
+    {
+        self::guardManagedRelayId($mid);
+
+        return ManagedRelayRecord::fromArray($this->transport->withRedactedErrors()->post(
+            $this->transport->path('/api/v1/managed-relays/%s/resume', $mid),
+            $resume->toArray(),
+        )->body);
+    }
+
+    /**
+     * An id outside the managed grammar, refused before the request. The text is fixed
+     * and echoes no input. Shared with FakeRelaysResource.
+     */
+    public static function guardManagedRelayId(string $mid): void
+    {
+        if (preg_match('/^mrelay\.[A-Za-z0-9][A-Za-z0-9._-]{0,127}\z/', $mid) === 1) {
+            return;
+        }
+
+        throw InvalidConfigurationException::invalid(
+            'managed_relay.id',
+            'it must be "mrelay." followed by 1 to 128 characters of [A-Za-z0-9._-], starting with a letter or a digit'
         );
     }
 

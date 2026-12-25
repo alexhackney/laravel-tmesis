@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AlexHackney\Tmesis\Exceptions;
 
 use AlexHackney\Tmesis\Data\ErrorResponse;
+use SensitiveParameter;
 
 /**
  * The ONE place a status code and an `error.code` become an exception class.
@@ -139,7 +140,7 @@ final class ErrorMap
     /**
      * @param  array<string, list<string>|string|null>  $headers
      */
-    public static function toException(int $status, ?ErrorResponse $body, array $headers = []): TmesisException
+    public static function toException(int $status, #[SensitiveParameter] ?ErrorResponse $body, array $headers = []): TmesisException
     {
         $error = $body?->error();
         $code = $error?->code() ?? '';

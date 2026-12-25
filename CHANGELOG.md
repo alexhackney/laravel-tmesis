@@ -5,6 +5,34 @@ All notable changes to `alexhackney/laravel-tmesis` are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+The tmesis `v0.13.0` contract (openapi md5 `bc9aa92f8601d0c94afee51474e5f146`, was
+`ce1c3463e93c69700e98c63654d88579`). Seven contract files moved and none arrived:
+`openapi.json` (four admin managed relay operations, three components and the new error
+codes) and the schema and example of `stream.published`, `stream.unpublished` and
+`stream.input_returned` (the optional `capture` object). Every change is additive. Pinned to
+the tmesis `v0.13.0` tag (`e0db26b`).
+
+### Added
+
+- Managed relays: `applyManagedRelay()`, `getManagedRelay()`, `retireManagedRelay()` and
+  `resumeManagedRelay()` on the node's relay resource, with the `ManagedApply`,
+  `ManagedResume` and `ManagedRelayRecord` data objects. The destination URL is checked
+  against the node's RTMPS grammar, redacted in dumps, left out of the package's exceptions
+  and never logged by the package. Laravel's HTTP client events still carry the request
+  body, so anything that records them sees the destination. `FakeTmesis` accepts the four
+  calls and records redacted arguments only.
+- Error codes `managed_conflict` and `managed_target_unavailable`
+  (`ConflictException`) and `managed_tag_unavailable` (`UnavailableException`).
+- Webhooks: `capture()` on `StreamPublished`, `StreamUnpublished` and
+  `StreamInputReturned` returns the optional `SessionAttachment` (`kid`, `key_epoch`).
+
+### Changed
+
+- `stopRelays()`: since tmesis `v0.13.0` the node's `stopped` count covers legacy relay
+  legs only. An unretired managed grant on the stream is held until a resume or a retire.
+
 ## [0.12.0] - 2026-12-15
 
 The tmesis `v0.12.0` contract (the accumulated `v0.10.0` to `v0.12.0` delta; openapi md5

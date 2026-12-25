@@ -12,9 +12,12 @@ use AlexHackney\Tmesis\Exceptions\InsecureTransportException;
 use AlexHackney\Tmesis\Exceptions\InvalidConfigurationException;
 use Illuminate\Http\Client\ConnectionException as LaravelConnectionException;
 use Illuminate\Http\Client\PendingRequest;
+use Illuminate\Http\Client\RequestException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use Psr\Http\Message\RequestInterface;
+use SensitiveParameter;
+use Throwable;
 
 /**
  * The conventions layer: one place that knows how to talk to a node.
@@ -32,6 +35,8 @@ class Transport
     private ?string $requestId = null;
 
     private bool $authenticated = true;
+
+    private bool $redactsErrors = false;
 
     public function __construct(
         private readonly NodeRegistry $registry,
@@ -62,6 +67,23 @@ class Transport
     {
         $clone = clone $this;
         $clone->authenticated = false;
+
+        return $clone;
+    }
+
+    /**
+     * Fail without quoting the node or the request, for a call whose body carries a
+     * credential.
+     *
+     * A connection failure names the node only and keeps no previous exception, since
+     * Guzzle's holds the request with its token and body. An error response keeps
+     * `code`, `request_id`, `milestone` and `details[].path` and nothing else, so its
+     * message is this package's own status and code sentence.
+     */
+    public function withRedactedErrors(): self
+    {
+        $clone = clone $this;
+        $clone->redactsErrors = true;
 
         return $clone;
     }
@@ -162,7 +184,7 @@ class Transport
      * @param  array<string, mixed>|null  $body
      * @param  array<string, scalar|null>  $query
      */
-    public function post(string $path, ?array $body = null, array $query = []): TransportResult
+    public function post(string $path, #[SensitiveParameter] ?array $body = null, array $query = []): TransportResult
     {
         return $this->sendJson('POST', $path, $body, $query);
     }
@@ -178,7 +200,7 @@ class Transport
      * @param  array<string, mixed>  $body
      * @param  array<string, scalar|null>  $query
      */
-    public function patch(string $path, array $body, array $query = []): TransportResult
+    public function patch(string $path, #[SensitiveParameter] array $body, array $query = []): TransportResult
     {
         return $this->sendJson('PATCH', $path, $body, $query);
     }
@@ -192,7 +214,7 @@ class Transport
      * @param  array<string, mixed>  $body
      * @param  array<string, scalar|null>  $query
      */
-    public function put(string $path, array $body, array $query = []): TransportResult
+    public function put(string $path, #[SensitiveParameter] array $body, array $query = []): TransportResult
     {
         return $this->sendJson('PUT', $path, $body, $query);
     }
@@ -230,7 +252,7 @@ class Transport
      * @param  array<string, mixed>|null  $body
      * @param  array<string, scalar|null>  $query
      */
-    private function sendJson(string $method, string $path, ?array $body, array $query): TransportResult
+    private function sendJson(string $method, string $path, #[SensitiveParameter] ?array $body, array $query): TransportResult
     {
         $options = [];
 
@@ -250,31 +272,93 @@ class Transport
     /**
      * @param  callable(PendingRequest): Response  $send
      */
-    private function send(callable $send): Response
+    private function send(#[SensitiveParameter] callable $send): Response
     {
+        $request = $this->request();
+
         try {
-            $response = $send($this->request());
-        } catch (LaravelConnectionException $e) {
-            throw new ConnectionException(
-                'Could not reach the Tmesis node ['.$this->node->name.']: '.$e->getMessage(),
-                null,
-                null,
-                $this->requestId,
-                $this->node->name,
-                null,
-                $e,
-            );
+            $response = $send($request);
+        } catch (Throwable $e) {
+            if ($this->redactsErrors) {
+                $response = $this->answeredOrUnreachable($e);
+            } elseif ($e instanceof LaravelConnectionException) {
+                throw new ConnectionException(
+                    'Could not reach the Tmesis node ['.$this->node->name.']: '.$e->getMessage(),
+                    null,
+                    null,
+                    $this->requestId,
+                    $this->node->name,
+                    null,
+                    $e,
+                );
+            } else {
+                throw $e;
+            }
         }
 
         if ($response->successful()) {
             return $response;
         }
 
+        $body = ErrorResponse::tryFromResponse($response);
+
         throw ErrorMap::toException(
             $response->status(),
-            ErrorResponse::tryFromResponse($response),
+            $this->redactsErrors ? $this->safeFieldsOf($body) : $body,
             $response->headers(),
         );
+    }
+
+    /**
+     * What a failed send of a redacted call may hand on: the response, when Laravel
+     * threw one, and otherwise a ConnectionException built from the node's name alone.
+     * Anything else thrown here can hold the request, so none of it is passed on, not
+     * even as this frame's argument in the new exception's trace.
+     *
+     * @throws ConnectionException
+     */
+    private function answeredOrUnreachable(#[SensitiveParameter] Throwable $e): Response
+    {
+        if ($e instanceof RequestException) {
+            return $e->response;
+        }
+
+        throw new ConnectionException(
+            'Could not reach the Tmesis node ['.$this->node->name.']: the request got no response.',
+            null,
+            null,
+            $this->requestId,
+            $this->node->name,
+        );
+    }
+
+    /**
+     * The error envelope rebuilt from the four fields that cannot quote the request
+     * back. A value of the wrong type is dropped.
+     */
+    private function safeFieldsOf(#[SensitiveParameter] ?ErrorResponse $body): ?ErrorResponse
+    {
+        if ($body === null) {
+            return null;
+        }
+
+        $raw = $body->error()->toArray();
+        $paths = [];
+
+        foreach ($body->error()->details() as $detail) {
+            $path = $detail->toArray()['path'] ?? null;
+
+            if (is_string($path)) {
+                $paths[] = ['path' => $path];
+            }
+        }
+
+        return ErrorResponse::fromArray(['error' => [
+            'code' => is_string($raw['code'] ?? null) ? $raw['code'] : '',
+            'request_id' => is_string($raw['request_id'] ?? null) ? $raw['request_id'] : '',
+            'milestone' => is_string($raw['milestone'] ?? null) ? $raw['milestone'] : null,
+            'details' => $paths === [] ? null : $paths,
+        ]]);
     }
 
     /**

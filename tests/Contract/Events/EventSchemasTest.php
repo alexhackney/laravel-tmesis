@@ -367,3 +367,56 @@ it('refuses a recording.registered with no generation key at all', function (): 
     expect(SchemaValidator::forSchema('recording.registered')->isValid(json_decode((string) json_encode($payload), false)))
         ->toBeFalse();
 });
+
+/**
+ * The capture block of the three session events: the whole block is optional, and
+ * when present it is {kid, key_epoch} both required and nothing else. Each variant
+ * is built from the untouched example, never from the previous variant.
+ */
+it('takes capture present or absent, and refuses null or an unknown member (v0.13.0)', function (string $event): void {
+    $validator = SchemaValidator::forSchema($event);
+
+    // Present: the example as it is, with its capture block.
+    /** @var array<string, mixed> $payload */
+    $payload = json_decode((string) file_get_contents(payloadPath($event)), true, 512, JSON_THROW_ON_ERROR);
+
+    $validator->assertValid(
+        json_decode((string) json_encode($payload), false),
+        context: "The {$event} example"
+    );
+
+    $capture = EventMap::make($payload)->capture();
+
+    expect($capture)->not->toBeNull()
+        ->and($capture->kid())->toBe($payload['capture']['kid'])
+        ->and($capture->keyEpoch()->value)->toBe($payload['capture']['key_epoch']);
+
+    // Absent: the whole block is optional, and capture() reads as null.
+    $absent = $payload;
+    unset($absent['capture']);
+
+    $validator->assertValid(
+        json_decode((string) json_encode($absent), false),
+        context: "{$event} with the capture block absent"
+    );
+
+    expect(EventMap::make($absent)->capture())->toBeNull();
+
+    // Null is not absence: the block carries both members or is not sent at all.
+    $null = $payload;
+    $null['capture'] = null;
+
+    expect($validator->isValid(json_decode((string) json_encode($null), false)))
+        ->toBeFalse("The {$event} schema accepted a null capture block.");
+
+    // An unknown member inside the block is refused like any other.
+    $unknown = $payload;
+    $unknown['capture']['x_future_field'] = 1;
+
+    expect($validator->isValid(json_decode((string) json_encode($unknown), false)))
+        ->toBeFalse("The {$event} schema accepted an unknown member of capture.");
+})->with([
+    'stream.published',
+    'stream.unpublished',
+    'stream.input_returned',
+]);
