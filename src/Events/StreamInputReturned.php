@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AlexHackney\Tmesis\Events;
 
+use AlexHackney\Tmesis\Data\Webhooks\SessionAttachment;
 use AlexHackney\Tmesis\Keys\SessionEpoch;
 
 /**
@@ -77,5 +78,19 @@ class StreamInputReturned extends TmesisWebhookReceived
     public function fromLayer(): string
     {
         return $this->string('from_layer');
+    }
+
+    /**
+     * The signed attachment of the REJOINING publish, which may differ from the
+     * one the session first published under.
+     *
+     * Absent when the rejoin carried no signed attachment. Sent by tmesis
+     * `v0.13.0` and later.
+     */
+    public function capture(): ?SessionAttachment
+    {
+        $value = $this->payload['capture'] ?? null;
+
+        return is_array($value) ? SessionAttachment::fromArray($value) : null;
     }
 }
