@@ -25,6 +25,9 @@ use AlexHackney\Tmesis\Data\Preview\PreviewGrant;
 use AlexHackney\Tmesis\Data\Preview\PreviewGrantInput;
 use AlexHackney\Tmesis\Data\Preview\PreviewGrantListResponse;
 use AlexHackney\Tmesis\Data\Preview\PreviewGrantPatch;
+use AlexHackney\Tmesis\Data\Relays\ManagedApply;
+use AlexHackney\Tmesis\Data\Relays\ManagedRelayRecord;
+use AlexHackney\Tmesis\Data\Relays\ManagedResume;
 use AlexHackney\Tmesis\Data\Relays\RelayInput;
 use AlexHackney\Tmesis\Data\Relays\RelayListResponse;
 use AlexHackney\Tmesis\Data\Relays\RelayPatch;
@@ -51,6 +54,7 @@ use DateTimeImmutable;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Str;
 use PHPUnit\Framework\Assert as PHPUnit;
+use SensitiveParameter;
 use Throwable;
 
 /**
@@ -1438,7 +1442,201 @@ class FakeTmesis implements TmesisClientInterface
 
         $this->relays[$streamId] = $records;
 
+        // The operator hold on every unretired managed grant of the stream. `stopped`
+        // counts the legacy legs alone, as the node's does.
+        foreach ($this->managedRelays as $mid => ['record' => $record]) {
+            if ($record['stream'] === $streamId && ! $record['retired'] && ! $record['held']) {
+                $this->changeManagedRelay($mid, [
+                    'held' => true,
+                    'hold_generation' => $record['hold_generation'] + 1,
+                    'dispatch_generation' => $record['dispatch_generation'] + 1,
+                ]);
+            }
+        }
+
         return RelayStopResponse::fromArray(['stopped' => $stopped]);
+    }
+
+    // ---------------------------------------------------------------------------
+    // Managed relays (tmesis v0.13.0, docs/API.md 9.9g). One ledger across the
+    // fake's nodes. Of each intent it keeps the secret-free readback and two SHA-256
+    // digests, never the destination.
+    // ---------------------------------------------------------------------------
+
+    /**
+     * By grant id: the readback, a digest of the capture and signed key the grant is
+     * bound to, and a digest of the whole stored intent.
+     *
+     * @var array<string, array{record: array<string, mixed>, binding: string, intent: string}>
+     */
+    private array $managedRelays = [];
+
+    /**
+     * The node's apply. The stored revision again is an exact replay, which writes
+     * nothing even on a retired grant, or a conflict. Another revision is an update:
+     * higher, after the stored one, bound to the same capture and key, unretired.
+     *
+     * @internal used by FakeRelaysResource
+     */
+    public function appliedManagedRelay(#[SensitiveParameter] string $mid, ManagedApply $apply): ManagedRelayRecord
+    {
+        $sent = $apply->toRedactedArray();
+        ['binding' => $binding, 'intent' => $intent] = self::managedDigests($apply->toArray());
+        $grant = $this->managedRelays[$mid] ?? null;
+        $now = Rfc3339::formatNano(self::clockNow());
+
+        if ($grant === null) {
+            if ($sent['predecessor'] !== 0) {
+                throw self::managedConflict();
+            }
+
+            $record = [
+                'id' => $mid,
+                'stream' => $sent['stream'],
+                'session_id' => $sent['session_id'],
+                'epoch' => $sent['epoch'],
+                'revision' => $sent['revision'],
+                'predecessor' => 0,
+                'state' => ManagedRelayRecord::STATE_ACTIVE,
+                'stop_code' => ManagedRelayRecord::STOP_CODE_NONE,
+                'stop_proof' => ManagedRelayRecord::STOP_PROOF_NONE,
+                'stop_proof_attempt' => 0,
+                'crash_proof_unavailable' => false,
+                'held' => false,
+                'hold_generation' => 0,
+                'dispatch_generation' => 0,
+                'pipeline' => '',
+                'visible_state' => ManagedRelayRecord::VISIBLE_STATE_NONE,
+                'fault_code' => ManagedRelayRecord::FAULT_CODE_NONE,
+                'observed_sequence' => 0,
+                'retired' => false,
+                'retired_at' => null,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ];
+        } elseif ($grant['record']['revision'] === $sent['revision']) {
+            // The intent digest covers the binding and the predecessor too.
+            if ($grant['intent'] !== $intent) {
+                throw self::managedConflict();
+            }
+
+            return ManagedRelayRecord::fromArray($grant['record']);
+        } else {
+            $record = $grant['record'];
+
+            if ($record['retired']
+                || $sent['revision'] <= $record['revision']
+                || $sent['predecessor'] !== $record['revision']
+                || $grant['binding'] !== $binding) {
+                throw self::managedConflict();
+            }
+
+            // The hold, the generations and `created_at` stay.
+            $record = [...$record, 'revision' => $sent['revision'], 'predecessor' => $sent['predecessor'], 'updated_at' => $now];
+        }
+
+        $this->managedRelays[$mid] = ['record' => $record, 'binding' => $binding, 'intent' => $intent];
+
+        return ManagedRelayRecord::fromArray($record);
+    }
+
+    /**
+     * @internal used by FakeRelaysResource
+     */
+    public function managedRelay(#[SensitiveParameter] string $mid): ManagedRelayRecord
+    {
+        return ManagedRelayRecord::fromArray($this->managedGrant($mid)['record']);
+    }
+
+    /**
+     * Retirement stays `stop_pending`: the node settles it on a proof, and the fake
+     * has no dispatch and no boot to take one from. A second retire changes nothing.
+     *
+     * @internal used by FakeRelaysResource
+     */
+    public function retiredManagedRelay(#[SensitiveParameter] string $mid): ManagedRelayRecord
+    {
+        $record = $this->managedGrant($mid)['record'];
+
+        if (! $record['retired']) {
+            $this->changeManagedRelay($mid, [
+                'state' => ManagedRelayRecord::STATE_STOP_PENDING,
+                'stop_code' => ManagedRelayRecord::STOP_CODE_NEVER_DISPATCHED,
+                'retired' => true,
+                'retired_at' => Rfc3339::formatNano(self::clockNow()),
+                'dispatch_generation' => $record['dispatch_generation'] + 1,
+            ]);
+        }
+
+        return $this->managedRelay($mid);
+    }
+
+    /**
+     * The node's resume: a held, unretired grant at this revision, the stored intent
+     * again and the hold generation in force. It lifts the hold.
+     *
+     * @internal used by FakeRelaysResource
+     */
+    public function resumedManagedRelay(#[SensitiveParameter] string $mid, ManagedResume $resume): ManagedRelayRecord
+    {
+        $sent = $resume->toRedactedArray();
+        ['intent' => $intent] = self::managedDigests($resume->toArray());
+        ['record' => $record, 'intent' => $stored] = $this->managedGrant($mid);
+
+        if ($record['revision'] !== $sent['revision']
+            || ! $record['held']
+            || $record['retired']
+            || $stored !== $intent
+            || $record['hold_generation'] !== $sent['hold_generation']) {
+            throw self::managedConflict();
+        }
+
+        $this->changeManagedRelay($mid, ['held' => false, 'dispatch_generation' => $record['dispatch_generation'] + 1]);
+
+        return $this->managedRelay($mid);
+    }
+
+    /**
+     * @return array{record: array<string, mixed>, binding: string, intent: string}
+     */
+    private function managedGrant(#[SensitiveParameter] string $mid): array
+    {
+        return $this->managedRelays[$mid] ?? throw self::fakeError(404, 'not_found', 'No such managed relay.');
+    }
+
+    /**
+     * @param  array<string, mixed>  $changes
+     */
+    private function changeManagedRelay(#[SensitiveParameter] string $mid, array $changes): void
+    {
+        $this->managedRelays[$mid]['record'] = [
+            ...$this->managedRelays[$mid]['record'],
+            ...$changes,
+            'updated_at' => Rfc3339::formatNano(self::clockNow()),
+        ];
+    }
+
+    /**
+     * The binding is what an update may not change, the destination left out. The
+     * intent is all of it. serialize() prefixes each length, so two different intents
+     * never give one input, and it takes any bytes without throwing.
+     *
+     * @param  array{stream: string, session_id: string, epoch: int, kid: string, key_epoch: int, revision: int, predecessor: int, destination: string}  $body
+     * @return array{binding: string, intent: string}
+     */
+    private static function managedDigests(#[SensitiveParameter] array $body): array
+    {
+        $binding = [$body['stream'], $body['session_id'], $body['epoch'], $body['kid'], $body['key_epoch']];
+
+        return [
+            'binding' => hash('sha256', serialize($binding)),
+            'intent' => hash('sha256', serialize([...$binding, $body['revision'], $body['predecessor'], $body['destination']])),
+        ];
+    }
+
+    private static function managedConflict(): TmesisException
+    {
+        return self::fakeError(409, 'managed_conflict', 'The managed relay intent conflicts with the stored grant.');
     }
 
     /**

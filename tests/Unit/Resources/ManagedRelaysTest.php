@@ -239,29 +239,46 @@ it('records redacted arguments on the fake and answers a record', function (): v
     $fake = Tmesis::fake();
     Http::fake();
 
-    foreach (['applyManagedRelay', 'getManagedRelay', 'retireManagedRelay', 'resumeManagedRelay'] as $operation) {
-        managedOpsCall($operation);
-    }
+    // A sequence the node takes: create, update, a stop to hold, then resume and retire.
+    $capture = ['show-1', 'sess-1', SessionEpoch::fromInt(3), '2026-08', KeyEpoch::fromInt(0)];
+    $create = ManagedApply::make(...$capture, revision: 1, predecessor: 0, destination: MANAGED_OPS_URL);
+    $update = ManagedApply::make(...$capture, revision: 2, predecessor: 1, destination: MANAGED_OPS_URL);
+    $lift = ManagedResume::make(...$capture, revision: 2, predecessor: 1, destination: MANAGED_OPS_URL, holdGeneration: 1);
+    $relays = Tmesis::node()->relays();
 
-    expect(array_column($fake->calls(), 'operation'))->toBe(['applyManagedRelay', 'getManagedRelay', 'retireManagedRelay', 'resumeManagedRelay'])
+    $relays->applyManagedRelay(MANAGED_OPS_MID, $create);
+    $relays->applyManagedRelay(MANAGED_OPS_MID, $update);
+    $relays->stopRelays('show-1');
+    $relays->getManagedRelay(MANAGED_OPS_MID);
+    $relays->resumeManagedRelay(MANAGED_OPS_MID, $lift);
+    $relays->retireManagedRelay(MANAGED_OPS_MID);
+
+    expect(array_column($fake->calls(), 'operation'))->toBe(['applyManagedRelay', 'applyManagedRelay', 'stopRelays', 'getManagedRelay', 'resumeManagedRelay', 'retireManagedRelay'])
         ->and(array_column($fake->calls(), 'args'))->toBe([
-            ['mid' => MANAGED_OPS_MID, ...managedOpsApply()->toRedactedArray()],
+            ['mid' => MANAGED_OPS_MID, ...$create->toRedactedArray()],
+            ['mid' => MANAGED_OPS_MID, ...$update->toRedactedArray()],
+            ['streamId' => 'show-1'],
             ['mid' => MANAGED_OPS_MID],
+            ['mid' => MANAGED_OPS_MID, ...$lift->toRedactedArray()],
             ['mid' => MANAGED_OPS_MID],
-            ['mid' => MANAGED_OPS_MID, ...managedOpsResume()->toRedactedArray()],
         ])
         ->and((string) json_encode($fake->calls()))->not->toContain('zq7app')->not->toContain('zq7key');
 
     Http::assertNothingSent();
 });
 
-it('answers canned records that are valid, secret free and consistent with the call', function (): void {
+it('answers records that are valid, secret free and consistent with the calls', function (): void {
     Tmesis::fake();
 
-    $apply = managedOpsCall('applyManagedRelay');
-    $get = managedOpsCall('getManagedRelay');
-    $retire = managedOpsCall('retireManagedRelay');
-    $resume = managedOpsCall('resumeManagedRelay');
+    $capture = ['show-1', 'sess-1', SessionEpoch::fromInt(3), '2026-08', KeyEpoch::fromInt(0)];
+    $relays = Tmesis::node()->relays();
+
+    $relays->applyManagedRelay(MANAGED_OPS_MID, ManagedApply::make(...$capture, revision: 1, predecessor: 0, destination: MANAGED_OPS_URL));
+    $apply = $relays->applyManagedRelay(MANAGED_OPS_MID, ManagedApply::make(...$capture, revision: 2, predecessor: 1, destination: MANAGED_OPS_URL));
+    $relays->stopRelays('show-1');
+    $get = $relays->getManagedRelay(MANAGED_OPS_MID);
+    $resume = $relays->resumeManagedRelay(MANAGED_OPS_MID, ManagedResume::make(...$capture, revision: 2, predecessor: 1, destination: MANAGED_OPS_URL, holdGeneration: 1));
+    $retire = $relays->retireManagedRelay(MANAGED_OPS_MID);
 
     $validator = SchemaValidator::forOpenApi();
 
@@ -275,7 +292,7 @@ it('answers canned records that are valid, secret free and consistent with the c
             ->and((string) json_encode($record->toArray()))->not->toContain('zq7');
     }
 
-    foreach ([[$apply, 1], [$resume, 0]] as [$record, $predecessor]) {
+    foreach ([[$apply, 1], [$resume, 1]] as [$record, $predecessor]) {
         expect($record->stream())->toBe('show-1')
             ->and($record->sessionId())->toBe('sess-1')
             ->and($record->epoch())->toBe(3)
@@ -285,11 +302,13 @@ it('answers canned records that are valid, secret free and consistent with the c
             ->and($record->held())->toBeFalse();
     }
 
-    expect($resume->holdGeneration())->toBe(4)
+    expect($resume->holdGeneration())->toBe(1)
+        ->and($get->held())->toBeTrue()
         ->and($get->retired())->toBeFalse()
         ->and($retire->retired())->toBeTrue()
         ->and($retire->retiredAt())->not->toBeNull()
-        ->and($retire->state())->toBe(ManagedRelayRecord::STATE_STOPPED);
+        ->and($retire->state())->toBe(ManagedRelayRecord::STATE_STOP_PENDING)
+        ->and($retire->stopCode())->toBe(ManagedRelayRecord::STOP_CODE_NEVER_DISPATCHED);
 });
 
 it('refuses a bad id on the fake before anything is recorded', function (string $operation): void {
