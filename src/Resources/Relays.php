@@ -64,7 +64,7 @@ class Relays
      * none. The record that comes back carries the REDACTED url, which is the only
      * form of it this package will hold.
      */
-    public function createRelay(string $streamId, RelayInput $relay): RelayRecord
+    public function createRelay(string $streamId, #[SensitiveParameter] RelayInput $relay): RelayRecord
     {
         self::guardRelayId($relay->id());
 
@@ -88,7 +88,7 @@ class Relays
      * An edge needs `tmesis update` first: an older node still answers 409 for a static
      * leg. A parked leg reads `enabled: false`, `parked: true`, `state: idle`.
      */
-    public function updateRelay(string $streamId, string $relayId, RelayPatch $patch): RelayRecord
+    public function updateRelay(string $streamId, string $relayId, #[SensitiveParameter] RelayPatch $patch): RelayRecord
     {
         self::guardRelayPatch($patch);
 

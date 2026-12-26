@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AlexHackney\Tmesis\Support;
 
 use AlexHackney\Tmesis\Exceptions\InvalidConfigurationException;
+use SensitiveParameter;
 
 /**
  * Required-at-use config reads, in one place.
@@ -24,7 +25,7 @@ final class Config
      * Used by NodeRegistry so a NodeConfig built by connect() gets the same guard as
      * a configured one.
      */
-    public static function requireValue(string $key, mixed $value): string
+    public static function requireValue(string $key, #[SensitiveParameter] mixed $value): string
     {
         if (blank($value) || ! is_scalar($value)) {
             throw InvalidConfigurationException::missing($key);
