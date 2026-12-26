@@ -108,7 +108,7 @@ class Transport
      *
      * @throws InvalidConfigurationException
      */
-    public static function resolveVerify(mixed $configured, string $environment): bool|string
+    public static function resolveVerify(#[SensitiveParameter] mixed $configured, string $environment): bool|string
     {
         $key = 'tmesis.http.verify';
 
@@ -274,17 +274,7 @@ class Transport
      */
     private function send(#[SensitiveParameter] callable $send): Response
     {
-        try {
-            $request = $this->request();
-        } catch (InvalidConfigurationException $e) {
-            if (! $this->redactsErrors) {
-                throw $e;
-            }
-
-            $class = $e::class;
-
-            throw new $class($e->getMessage());
-        }
+        $request = $this->request();
 
         try {
             $response = $send($request);

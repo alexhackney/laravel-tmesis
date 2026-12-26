@@ -17,6 +17,7 @@ use AlexHackney\Tmesis\Data\Jobs\MediaEditRequest;
 use AlexHackney\Tmesis\Data\Jobs\Spec;
 use AlexHackney\Tmesis\Exceptions\InvalidConfigurationException;
 use Illuminate\Support\LazyCollection;
+use SensitiveParameter;
 
 /**
  * P10 VOD transcode jobs (tmesis `v0.6.0`, `docs/API.md` 9.10 to 9.12). Method names
@@ -61,7 +62,7 @@ class TranscodeJobs
      * handover 3.7) is NOT retryable on this box: the pinned jobs encoder failed at
      * boot and holds until repaired and restarted. Send the job to another node.
      */
-    public function createTranscodeJob(Spec $job): JobAccepted
+    public function createTranscodeJob(#[SensitiveParameter] Spec $job): JobAccepted
     {
         $result = $this->transport->post('/api/v1/transcode/jobs', $job->toArray());
 
@@ -93,7 +94,7 @@ class TranscodeJobs
      * and `501` on a build with no job runner. There is no `404`: a missing source
      * fails the JOB `source_unreadable`.
      */
-    public function createMediaEdit(MediaEditRequest $request): MediaEditAccepted
+    public function createMediaEdit(#[SensitiveParameter] MediaEditRequest $request): MediaEditAccepted
     {
         $result = $this->transport->post('/api/v1/media/edits', $request->toArray());
 

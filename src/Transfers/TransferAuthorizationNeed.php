@@ -13,6 +13,7 @@ use AlexHackney\Tmesis\Exceptions\InvalidConfigurationException;
 use AlexHackney\Tmesis\Resources\Artifacts;
 use AlexHackney\Tmesis\Resources\JobArtifacts;
 use Illuminate\Support\Facades\Log;
+use SensitiveParameter;
 
 /**
  * Everything a TransferSigner needs to presign one object's next step: the
@@ -85,7 +86,7 @@ final readonly class TransferAuthorizationNeed
      * `$artifacts` is the resource the generation's routes live on: Artifacts for a
      * stream generation, JobArtifacts for a job generation. The other is refused.
      */
-    public static function resolve(Artifacts|JobArtifacts $artifacts, TransferAuthorizationRequired $event, string $node): ?self
+    public static function resolve(#[SensitiveParameter] Artifacts|JobArtifacts $artifacts, TransferAuthorizationRequired $event, string $node): ?self
     {
         $owner = self::owner($artifacts, $event);
         $generation = $event->generation();
@@ -340,7 +341,7 @@ final readonly class TransferAuthorizationNeed
         return $this->object;
     }
 
-    private static function findObject(Artifacts|JobArtifacts $artifacts, string $owner, TransferAuthorizationRequired $event): ?ObjectStatus
+    private static function findObject(#[SensitiveParameter] Artifacts|JobArtifacts $artifacts, string $owner, TransferAuthorizationRequired $event): ?ObjectStatus
     {
         $objectId = $event->objectId();
 
@@ -356,7 +357,7 @@ final readonly class TransferAuthorizationNeed
      * stream for Artifacts. A job generation handed the stream routes (or the reverse)
      * is refused rather than read under an empty id.
      */
-    private static function owner(Artifacts|JobArtifacts $artifacts, TransferAuthorizationRequired $event): string
+    private static function owner(#[SensitiveParameter] Artifacts|JobArtifacts $artifacts, TransferAuthorizationRequired $event): string
     {
         $identity = $event->identity();
 

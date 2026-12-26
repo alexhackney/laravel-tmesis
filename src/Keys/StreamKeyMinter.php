@@ -6,6 +6,7 @@ namespace AlexHackney\Tmesis\Keys;
 
 use AlexHackney\Tmesis\Client\NodeRegistry;
 use AlexHackney\Tmesis\Exceptions\StreamKeySignatureException;
+use SensitiveParameter;
 
 /**
  * Mints and verifies publish keys.
@@ -41,7 +42,7 @@ class StreamKeyMinter
     /**
      * @throws StreamKeySignatureException when the MAC does not match
      */
-    public function verify(StreamKey|string $key, ?string $secret = null): void
+    public function verify(#[SensitiveParameter] StreamKey|string $key, ?string $secret = null): void
     {
         $key = $key instanceof StreamKey ? $key : StreamKey::parse($key);
 
@@ -66,7 +67,7 @@ class StreamKeyMinter
      *
      * @throws StreamKeySignatureException when none of them match
      */
-    public function verifyAgainstAny(StreamKey|string $key, ?array $secrets = null): void
+    public function verifyAgainstAny(#[SensitiveParameter] StreamKey|string $key, #[SensitiveParameter] ?array $secrets = null): void
     {
         $key = $key instanceof StreamKey ? $key : StreamKey::parse($key);
 
