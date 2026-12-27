@@ -5,13 +5,16 @@ All notable changes to `alexhackney/laravel-tmesis` are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.13.0] - 2026-12-27
 
 The tmesis `v0.13.0` contract (openapi md5 `bc9aa92f8601d0c94afee51474e5f146`, was
 `ce1c3463e93c69700e98c63654d88579`). Seven contract files moved and none arrived:
-`openapi.json` (four admin managed relay operations, three components and the new error
-codes) and the schema and example of `stream.published`, `stream.unpublished` and
-`stream.input_returned` (the optional `capture` object). Every change is additive. Pinned to
+`openapi.json` (four admin managed relay operations, three components and the three new
+error codes) and the schema and example of `stream.published`, `stream.unpublished` and
+`stream.input_returned` (the optional `capture` object). The counts move with them:
+components 150 to 153, operations 71 to 75 (wrapped 57 to 61), and four derived response
+fixtures added, one per managed relay operation. The provenance rows (98), copied files
+(96), schemas (45) and examples (40) are unchanged. Every change is additive. Pinned to
 the tmesis `v0.13.0` tag (`e0db26b`).
 
 ### Added
@@ -20,9 +23,10 @@ the tmesis `v0.13.0` tag (`e0db26b`).
   `resumeManagedRelay()` on the node's relay resource, with the `ManagedApply`,
   `ManagedResume` and `ManagedRelayRecord` data objects. The destination URL is checked
   against the node's RTMPS grammar, redacted in dumps, left out of the package's exceptions
-  and never logged by the package. Laravel's HTTP client events still carry the request
-  body, so anything that records them sees the destination. `FakeTmesis` accepts the four
-  calls and records redacted arguments only.
+  and never logged by the package. Laravel's HTTP client events carry the destination URL
+  and the node token to any listener the app registers, so whatever records those events
+  records both. `FakeTmesis` keeps the managed grants the test applies, records redacted
+  arguments only, and holds only digests of each intent, never the destination.
 - Error codes `managed_conflict` and `managed_target_unavailable`
   (`ConflictException`) and `managed_tag_unavailable` (`UnavailableException`).
 - Webhooks: `capture()` on `StreamPublished`, `StreamUnpublished` and
@@ -32,6 +36,8 @@ the tmesis `v0.13.0` tag (`e0db26b`).
 
 - `stopRelays()`: since tmesis `v0.13.0` the node's `stopped` count covers legacy relay
   legs only. An unretired managed grant on the stream is held until a resume or a retire.
+- `Tmesis::fake()` now keeps managed-relay grants, retire answers `stop_pending`, and
+  unknown or out-of-order calls throw.
 
 ### Fixed
 
@@ -40,6 +46,20 @@ the tmesis `v0.13.0` tag (`e0db26b`).
 - A blank node URL, token or secret no longer leaves the node's other secrets, a publish
   key, a relay or presigned URL, or the node resolver in the exception's trace arguments.
   A managed relay call now reports such an error with its real file, line and frames.
+
+**Managed relays: the node's limits.** After a restart, or a crash during a hold, a
+managed relay does not start sending again by itself, even when the publisher returns.
+A clean restart keeps the grant with no leg, where the readback may still say `active`
+while nothing is sent; a crash with the publisher connected, an expired or unguarded
+rejoin, or sealing the stream retires the grant. Sending starts again only once the
+capture's session is live on this node: a held grant comes back only through resume (an
+update apply on a held grant is accepted, but the hold stands), an unheld grant through
+an apply at a new revision, an identical apply does nothing, and a `200` from resume
+does not promise a leg is dialling. A node without `managed_relays.keys` keeps running,
+but apply answers `503 managed_tag_unavailable` until a key is configured and the node
+is restarted; get and retire need no key. Managed relays are not cleared for cgroup v1
+hosts at `v0.13.0`; do not use them on one. See
+[Managed relays](docs/writes.md#managed-relays-tmesis-v0130).
 
 ## [0.12.0] - 2026-12-15
 
