@@ -18,6 +18,7 @@ use AlexHackney\Tmesis\Data\Streams\TranscriptResponse;
 use AlexHackney\Tmesis\Exceptions\InvalidConfigurationException;
 use AlexHackney\Tmesis\Support\Rfc3339;
 use DateTimeInterface;
+use SensitiveParameter;
 
 /**
  * Streams: the reads, the provisioning writes, and the two session actions. Method
@@ -251,7 +252,7 @@ class Streams
      * cannot hold (since tmesis `v0.2.0`; API.md 9.4 and 9.6), an unknown field. All
      * arrive as ValidationException carrying the node's `details`.
      */
-    public function createStream(string $id, ?StreamSpec $spec = null): StreamRecord
+    public function createStream(string $id, #[SensitiveParameter] ?StreamSpec $spec = null): StreamRecord
     {
         $body = ['id' => $id] + ($spec ?? StreamSpec::make())->toRequestBody();
 
@@ -267,7 +268,7 @@ class Streams
      *
      * @return array{0: StreamRecord, 1: bool} the record, and whether this call created it
      */
-    public function createStreamWithOutcome(string $id, ?StreamSpec $spec = null): array
+    public function createStreamWithOutcome(string $id, #[SensitiveParameter] ?StreamSpec $spec = null): array
     {
         $body = ['id' => $id] + ($spec ?? StreamSpec::make())->toRequestBody();
 
@@ -293,7 +294,7 @@ class Streams
      * `ladder` when only the ladder changed), an unknown field. All arrive as
      * ValidationException carrying the node's `details`.
      */
-    public function updateStream(string $id, StreamSpec $spec): PatchResponse
+    public function updateStream(string $id, #[SensitiveParameter] StreamSpec $spec): PatchResponse
     {
         self::guardPatch($spec);
 

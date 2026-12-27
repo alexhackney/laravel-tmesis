@@ -10,6 +10,7 @@ use AlexHackney\Tmesis\Exceptions\NodeResolverException;
 use AlexHackney\Tmesis\Support\Config;
 use Illuminate\Contracts\Config\Repository;
 use Illuminate\Contracts\Container\Container;
+use SensitiveParameter;
 use Throwable;
 
 /**
@@ -32,6 +33,9 @@ use Throwable;
  * `tmesis:doctor` walks every node, and a consumer's test calls `config()->set()` on a
  * node right before `FakeTmesis::webhook()->deliverTo()`. All three happen after this
  * singleton has been resolved, and all three expect the next call to see the change.
+ *
+ * Every parameter that can carry a node or a resolver is #[SensitiveParameter]: the
+ * guards throw under these frames, and a trace argument would hold the node's secrets.
  */
 class NodeRegistry
 {
@@ -176,7 +180,7 @@ class NodeRegistry
      * fails naming the key before a request is built rather than producing a request
      * to a relative address.
      */
-    public function url(NodeConfig|string $node): string
+    public function url(#[SensitiveParameter] NodeConfig|string $node): string
     {
         $node = $this->resolve($node);
 
@@ -189,7 +193,7 @@ class NodeRegistry
      * Same reason as url(): an empty token would otherwise go out as an empty
      * Authorization header and come back as an unexplained 401.
      */
-    public function token(NodeConfig|string $node): string
+    public function token(#[SensitiveParameter] NodeConfig|string $node): string
     {
         $node = $this->resolve($node);
 
@@ -199,7 +203,7 @@ class NodeRegistry
     /**
      * The secret this node signs its webhooks with.
      */
-    public function webhookSecret(NodeConfig|string $node): string
+    public function webhookSecret(#[SensitiveParameter] NodeConfig|string $node): string
     {
         $node = $this->resolve($node);
 
@@ -213,7 +217,7 @@ class NodeRegistry
      * the node's `ingest.verify_hook.secret` MAY differ from `webhooks.secret` but
      * usually does not.
      */
-    public function hookSecret(NodeConfig|string $node): string
+    public function hookSecret(#[SensitiveParameter] NodeConfig|string $node): string
     {
         $node = $this->resolve($node);
 
@@ -233,7 +237,7 @@ class NodeRegistry
      * because the keyterms signature covers an EMPTY body and every webhook body is
      * a JSON document, so neither signature verifies as the other.
      */
-    public function keytermsHookSecret(NodeConfig|string $node): string
+    public function keytermsHookSecret(#[SensitiveParameter] NodeConfig|string $node): string
     {
         $node = $this->resolve($node);
 
@@ -280,7 +284,7 @@ class NodeRegistry
         return $out;
     }
 
-    private function resolve(NodeConfig|string $node): NodeConfig
+    private function resolve(#[SensitiveParameter] NodeConfig|string $node): NodeConfig
     {
         return $node instanceof NodeConfig ? $node : $this->get($node);
     }
@@ -329,7 +333,7 @@ class NodeRegistry
         return $names;
     }
 
-    private function find(NodeResolver $resolver, string $name): ?NodeConfig
+    private function find(#[SensitiveParameter] NodeResolver $resolver, string $name): ?NodeConfig
     {
         $memo = $this->memo();
 
@@ -361,7 +365,7 @@ class NodeRegistry
     /**
      * @return list<NodeConfig>
      */
-    private function all(NodeResolver $resolver): array
+    private function all(#[SensitiveParameter] NodeResolver $resolver): array
     {
         $memo = $this->memo();
 
@@ -395,7 +399,7 @@ class NodeRegistry
      * The key a guard names: the config path for a configured node (and for a node
      * built by connect()), a resolver label for a node the resolver supplied.
      */
-    private function keyFor(NodeConfig $node, string $field): string
+    private function keyFor(#[SensitiveParameter] NodeConfig $node, string $field): string
     {
         if ($this->configured($node->name) === null && $this->memo()?->get($node->name) !== null) {
             return "tmesis.nodes_resolver[{$node->name}].{$field}";

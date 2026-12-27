@@ -37,6 +37,9 @@ the tmesis `v0.13.0` tag (`e0db26b`).
 
 - Redacting a destination URL that cannot be parsed returns the scheme only when the string
   starts with one, and otherwise nothing. It could return the text before a later `://`.
+- A blank node URL, token or secret no longer leaves the node's other secrets, a publish
+  key, a relay or presigned URL, or the node resolver in the exception's trace arguments.
+  A managed relay call now reports such an error with its real file, line and frames.
 
 ## [0.12.0] - 2026-12-15
 

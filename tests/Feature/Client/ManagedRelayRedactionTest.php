@@ -24,6 +24,7 @@ use AlexHackney\Tmesis\Keys\SessionEpoch;
 use AlexHackney\Tmesis\Resources\Relays;
 use AlexHackney\Tmesis\Support\RelayUrl;
 use AlexHackney\Tmesis\Testing\FakeRelaysResource;
+use AlexHackney\Tmesis\Testing\FakeTmesis;
 use AlexHackney\Tmesis\Tests\TestCase;
 use GuzzleHttp\Psr7\Response as Psr7Response;
 use Illuminate\Http\Client\ConnectionException as LaravelConnectionException;
@@ -151,13 +152,14 @@ function managedLeakDumps(TmesisException $e): array
     ];
 }
 
-function managedLeakAssertClean(TmesisException $e): void
+function managedLeakAssertClean(TmesisException $e, string $witness = MANAGED_LEAK_MID): void
 {
     $trace = (string) json_encode($e->getTrace(), JSON_PARTIAL_OUTPUT_ON_ERROR);
 
-    // The mid is an argument of the resource call, so its presence proves the trace
-    // carries arguments and the absences below are not empty ones.
-    expect($trace)->toContain(MANAGED_LEAK_MID)
+    // The witness is a harmless argument the failing path passes (the mid is in the
+    // path handed to Transport), so its presence proves the trace carries arguments
+    // and the absences below are not empty ones.
+    expect($trace)->toContain($witness)
         ->and($trace)->not->toContain(MANAGED_LEAK_NEEDLE)
         ->and((string) $e)->not->toContain(MANAGED_LEAK_NEEDLE)
         ->and((string) json_encode($e->error()?->toArray()))->not->toContain(MANAGED_LEAK_NEEDLE);
@@ -337,9 +339,9 @@ it('keeps node secrets out of the trace when the node url or token is blank', fu
         ->and($e->getPrevious())->toBeNull()
         ->and($e->getMessage())->toBe('The config key [tmesis.nodes.'.TestCase::NODE.'.'.$blankKey.'] is required and is not set.');
 
-    foreach (managedLeakFrames($e) as $frame) {
-        expect($frame['class'] ?? null)->not->toBe(NodeRegistry::class);
+    expect(array_column(managedLeakFrames($e), 'class'))->toContain(NodeRegistry::class);
 
+    foreach (managedLeakFrames($e) as $frame) {
         foreach ($frame['args'] ?? [] as $argument) {
             expect($argument instanceof NodeConfig)->toBeFalse();
         }
@@ -348,19 +350,21 @@ it('keeps node secrets out of the trace when the node url or token is blank', fu
     Http::assertNothingSent();
 })->with(MANAGED_LEAK_OPERATIONS)->with(['blank url' => 'url', 'blank token' => 'token']);
 
-it('leaves a blank node url trace untouched on every other call', function (): void {
-    config()->set('tmesis.nodes.'.TestCase::NODE.'.url', '');
+it('keeps a refused verify value out of the trace', function (string $operation): void {
+    config()->set('tmesis.http.verify', [MANAGED_LEAK_TOKEN]);
     Http::fake();
 
     try {
-        Tmesis::node()->relays()->listRelays('show-1');
+        $operation === 'listRelays' ? Tmesis::node()->relays()->listRelays('show-1') : managedLeakCall($operation);
         $this->fail('Expected an exception.');
     } catch (InvalidConfigurationException $e) {
-        $classes = array_column(managedLeakFrames($e), 'class');
+        managedLeakAssertClean($e, $operation === 'listRelays' ? 'show-1' : MANAGED_LEAK_MID);
 
-        expect($classes)->toContain(NodeRegistry::class);
+        expect($e->getMessage())->toBe('The config key [tmesis.http.verify] is invalid: must be true, false, or an absolute path to a CA bundle.');
     }
-});
+
+    Http::assertNothingSent();
+})->with(['listRelays', 'getManagedRelay']);
 
 it('redacts unparseable relay urls to an RFC 3986 scheme prefix only', function (string $url, string $expected): void {
     expect(RelayUrl::redact($url))->toBe($expected);
@@ -429,6 +433,23 @@ it('marks every parameter that receives a request or error body as sensitive', f
     [FakeRelaysResource::class, 'getManagedRelay', 'mid'],
     [FakeRelaysResource::class, 'retireManagedRelay', 'mid'],
     [FakeRelaysResource::class, 'resumeManagedRelay', 'mid'],
+    [Transport::class, 'resolveVerify', 'configured'],
+    [Transport::class, 'answeredOrUnreachable', 'e'],
+    [Transport::class, 'safeFieldsOf', 'body'],
+    [ManagedApply::class, 'make', 'destination'],
+    [ManagedApply::class, 'isManagedUrl', 'url'],
+    [ManagedApply::class, 'isManagedAuthority', 'authority'],
+    [ManagedApply::class, 'isManagedPath', 'path'],
+    [ManagedResume::class, 'make', 'destination'],
+    [ManagedRelayRecord::class, 'fromArray', 'data'],
+    [RelayUrl::class, 'redact', 'url'],
+    [FakeTmesis::class, 'appliedManagedRelay', 'mid'],
+    [FakeTmesis::class, 'managedRelay', 'mid'],
+    [FakeTmesis::class, 'retiredManagedRelay', 'mid'],
+    [FakeTmesis::class, 'resumedManagedRelay', 'mid'],
+    [FakeTmesis::class, 'managedGrant', 'mid'],
+    [FakeTmesis::class, 'changeManagedRelay', 'mid'],
+    [FakeTmesis::class, 'managedDigests', 'body'],
 ]);
 
 it('leaves every other call as it was', function (): void {
