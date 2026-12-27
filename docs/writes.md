@@ -224,7 +224,9 @@ $relays = Tmesis::node()->relays();
 $mid = 'mrelay.show-2041.main';
 
 // The intent: the capture binding, the revision and its predecessor, and the told
-// RTMPS destination. KEEP IT: the readback carries no destination, kid or key epoch.
+// RTMPS destination. KEEP the intent of the latest successfully applied revision,
+// its predecessor and destination included: the readback carries no destination,
+// kid or key epoch.
 $intent = ManagedApply::make(
     'show-2041-main',                 // the capture's stream
     '01J8ZC8XKWQ4M7T0K3PZ2B9RVN',     // the capture's session
@@ -254,7 +256,9 @@ $held = $relays->getManagedRelay($mid);
 $held->held();            // true
 $held->holdGeneration();  // the guard the resume must echo
 
-// A resume needs the ORIGINAL intent in full again, plus the hold generation read.
+// A resume needs the intent of the CURRENT revision in full again. After an update
+// that is the updated intent; an older one is 409 managed_conflict. Plus the hold
+// generation just read.
 $relays->resumeManagedRelay($mid, ManagedResume::make(
     'show-2041-main', '01J8ZC8XKWQ4M7T0K3PZ2B9RVN', SessionEpoch::fromInt(3),
     '2026-08', KeyEpoch::fromInt(7), 1, 0, 'rtmps://live.example.com/app/made-up-key',
@@ -266,10 +270,13 @@ $relays->resumeManagedRelay($mid, ManagedResume::make(
 $relays->retireManagedRelay($mid)->state();   // stop_pending, or stopped once the stop is proven
 ```
 
-**The app must keep the original intent.** The readback has no destination, no `kid`
-and no key epoch, so a resume body cannot be assembled from the readback alone; the
-operator retains those out of band. A guard that no longer matches (a second hold, a
-newer revision, or a retired grant) is refused and writes nothing.
+**The app must keep the intent of the latest successfully applied revision.** After
+an update, a resume must send the intent of the CURRENT revision, predecessor and
+destination included; an older one is `409 managed_conflict`. The readback has no
+destination, no `kid` and no key epoch, so a resume body cannot be assembled from the
+readback alone; the operator retains those out of band. A guard that no longer matches
+(a second hold, a newer revision, or a retired grant) is refused and writes nothing.
+How to keep it is in **What to persist.** below.
 
 **The codes:**
 
@@ -316,12 +323,54 @@ exception from these four calls keeps the node's `code`, `request_id`, `mileston
 sentence. A connection failure names the node only and keeps no previous exception,
 since Guzzle's holds the request with its token and body.
 
+**What to persist.** The object cannot be stored, so the app keeps its own copy of the
+values it passed to `ManagedApply::make()`: the stream, the session id, the session
+epoch, the `kid`, the key epoch, the revision, the predecessor and the destination.
+
+- The copy is of the latest successfully applied revision. Replace it after each
+  successful apply.
+- The destination is encrypted at rest. The other values can be plain.
+- Not the object, not `toArray()`, and not `toRedactedArray()`: the redacted array's
+  destination has lost its path, so `ManagedResume::make()` refuses it.
+- A resume is rebuilt from those values with `ManagedResume::make()`, plus the hold
+  generation just read from `getManagedRelay()`.
+
+```php
+use AlexHackney\Tmesis\Data\Relays\ManagedResume;
+use AlexHackney\Tmesis\Keys\KeyEpoch;
+use AlexHackney\Tmesis\Keys\SessionEpoch;
+use Illuminate\Support\Facades\Crypt;
+
+// Saved after each successful apply: the app's own copy, the destination encrypted.
+$saved = [
+    'stream' => 'show-2041-main',
+    'session_id' => '01J8ZC8XKWQ4M7T0K3PZ2B9RVN',
+    'epoch' => 3,                 // a plain integer, rebuilt with SessionEpoch::fromInt()
+    'kid' => '2026-08',
+    'key_epoch' => 7,             // a plain integer, rebuilt with KeyEpoch::fromInt()
+    'revision' => 1,
+    'predecessor' => 0,
+    'destination' => Crypt::encryptString('rtmps://live.example.com/app/made-up-key'),
+];
+
+// The resume: decrypt the destination, rebuild the epochs, and pass the hold
+// generation just read.
+$held = $relays->getManagedRelay($mid);
+
+$relays->resumeManagedRelay($mid, ManagedResume::make(
+    $saved['stream'], $saved['session_id'], SessionEpoch::fromInt($saved['epoch']),
+    $saved['kid'], KeyEpoch::fromInt($saved['key_epoch']),
+    $saved['revision'], $saved['predecessor'], Crypt::decryptString($saved['destination']),
+    holdGeneration: $held->holdGeneration(),
+));
+```
+
 Laravel's HTTP client events carry the destination URL and the node token to any
 listener the app registers, so whatever records those events records both.
 
 ### The node's limits at `v0.13.0`
 
-- After a restart, or a crash during a hold, a managed relay does not start sending
+- After a restart, or a crash during a publisher hold, a managed relay does not start sending
   again by itself, even when the publisher returns. What survives depends on how the
   node went down:
   - A clean stop or restart (a deploy) keeps the grant, active and unretired, with no
@@ -329,22 +378,24 @@ listener the app registers, so whatever records those events records both.
   - A crash or kill while the publisher is connected retires the grant at boot. It
     reads `stop_pending` until the stop is proven, then `stopped`. The only way back
     is a new managed relay bound to the new capture.
-  - A crash while the publisher is away keeps the hold and the grants only when the
-    hold deadline had been recorded. Otherwise the grants are retired.
-- A grant survives a publisher's return only when it comes back within the hold window
-  with the same signed key the capture was first bound under. An expired hold or any
-  other rejoin retires it.
-- `stopRelays()` holds every unretired managed grant on the stream, durably; it does
-  not retire them. Besides `retireManagedRelay()`, sealing the stream also retires its
-  grants (a stream delete, a fleet seal or drain, or a sealing node drain). A retired
-  grant refuses every update and resume and never sends again, while staying readable.
+  - A crash while the publisher is away keeps the publisher hold and the grants only
+    when the publisher hold deadline had been recorded. Otherwise the grants are
+    retired.
+- A grant survives a publisher's return only when it comes back within the publisher
+  hold window with the same signed key the capture was first bound under. An expired
+  publisher hold or any other rejoin retires it.
+- `stopRelays()` puts an operator hold on every unretired managed grant on the stream,
+  durably; it does not retire them. Besides `retireManagedRelay()`, sealing the stream
+  also retires its grants (a stream delete, a fleet seal or drain, or a sealing node
+  drain). A retired grant refuses every update and resume and never sends again, while
+  staying readable. A publisher's return never lifts an operator hold.
 - Sending starts again only through an operator action, and only once the capture's
   session is live on this node: the publisher's return alone starts nothing.
   - An apply at a new revision starts a send again only for a grant with no operator
     hold (unretired, same capture binding, the capture live and publishing on this
     node under the grant's session). On a held grant the update is accepted, but the
-    hold stands and no leg is started. An identical apply does nothing.
-  - A held grant comes back only through resume, which needs that hold and the
+    operator hold stands and no leg is started. An identical apply does nothing.
+  - A held grant comes back only through resume, which needs that operator hold and the
     capture's session live on this node. A `200` from resume does not promise a leg is
     dialling: the reconcile runs detached and can complete with no target installed
     when the capture has no live session, and the grant then stays durable with no

@@ -59,7 +59,7 @@ does not promise a leg is dialling. A node without `managed_relays.keys` keeps r
 but apply answers `503 managed_tag_unavailable` until a key is configured and the node
 is restarted; get and retire need no key. Managed relays are not cleared for cgroup v1
 hosts at `v0.13.0`; do not use them on one. See
-[Managed relays](docs/writes.md#managed-relays-tmesis-v0130).
+[Managed relays](https://github.com/alexhackney/laravel-tmesis/blob/v0.13.0/docs/writes.md#managed-relays-tmesis-v0130).
 
 ## [0.12.0] - 2026-12-15
 
