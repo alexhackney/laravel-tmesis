@@ -83,6 +83,23 @@ Event::listen(CaptionSessionStarted::class, function (CaptionSessionStarted $eve
 });
 ```
 
+**The signed attachment: `capture()` (tmesis `v0.13.0`).** `StreamPublished`,
+`StreamUnpublished` and `StreamInputReturned` carry `capture()`, which returns a
+`SessionAttachment` or null: `kid()` is the key id of the signed attachment and
+`keyEpoch()` its KEY epoch, not the session epoch and not the fencing epoch. Presence
+is per event, and there is no one rule for the three:
+
+- `stream.published`: present only when the publish carried a signed attachment
+  (`auth.key_type` is `signed`). A dual-accept or open-posture key has none.
+- `stream.unpublished`: may be absent even after a signed publish. It is absent for a
+  dual-accept or open-posture publish, for a restored hold that ended without a
+  publisher rejoining, and for a restarted session whose rejoin was unguarded.
+- `stream.input_returned`: the REJOINING publish's attachment, which may differ from
+  the one the session first published under. Absent when the rejoin carried no signed
+  attachment.
+
+`stream.live` and `stream.sealed` carry none.
+
 **`delivery_mode` widened to `both` in tmesis `v0.6.0`** on `stream.live`,
 `stream.sealed` and the stream record: the box serves AND the bucket receives the same
 output. A receiver that switches on `bucket` and `origin` must take the third value.

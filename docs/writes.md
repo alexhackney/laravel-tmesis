@@ -203,6 +203,209 @@ $parked->aliases();       // provisioned ids folded into this destination (same 
 $parked->lastSession();   // RelayLastSession (bytes, drops, reconnects), null until it has stopped once
 ```
 
+## Managed relays (tmesis `v0.13.0`)
+
+A managed relay is a durable grant of one destination, bound to one capture and
+versioned by revision, on four routes of its own: `applyManagedRelay()` (PUT),
+`getManagedRelay()` (GET), `retireManagedRelay()` (DELETE) and `resumeManagedRelay()`
+(POST, the resume leg). The `{mid}` is a global id: `mrelay.` followed by 1 to 128
+characters of `[A-Za-z0-9._-]`, starting with a letter or a digit, disjoint from the
+legacy relay grammar. The package refuses an id outside that grammar before any
+request goes out.
+
+```php
+use AlexHackney\Tmesis\Data\Relays\ManagedApply;
+use AlexHackney\Tmesis\Data\Relays\ManagedResume;
+use AlexHackney\Tmesis\Facades\Tmesis;
+use AlexHackney\Tmesis\Keys\KeyEpoch;
+use AlexHackney\Tmesis\Keys\SessionEpoch;
+
+$relays = Tmesis::node()->relays();
+$mid = 'mrelay.show-2041.main';
+
+// The intent: the capture binding, the revision and its predecessor, and the told
+// RTMPS destination. KEEP the intent of the latest successfully applied revision,
+// its predecessor and destination included: the readback carries no destination,
+// kid or key epoch.
+$intent = ManagedApply::make(
+    'show-2041-main',                 // the capture's stream
+    '01J8ZC8XKWQ4M7T0K3PZ2B9RVN',     // the capture's session
+    SessionEpoch::fromInt(3),         // the capture's session epoch
+    '2026-08',                        // the kid of the first signed attachment
+    KeyEpoch::fromInt(7),             // that attachment's key epoch
+    revision: 1,                      // the revision this intent asks for
+    predecessor: 0,                   // 0 on a fresh create
+    destination: 'rtmps://live.example.com/app/made-up-key',
+);
+
+$grant = $relays->applyManagedRelay($mid, $intent);
+$grant->state();          // active
+$grant->held();           // false
+$grant->holdGeneration(); // the guard a resume sends back
+
+// An EXACT REPLAY of the stored intent answers the readback and starts no second
+// writer. An UPDATE is a higher revision, the stored one as predecessor, the same
+// stream, session, epoch, kid and key epoch, on a grant that is not retired; the
+// destination may change.
+
+// The stream's stop route HOLDS every unretired managed grant on the stream, and
+// stopped() counts legacy legs only: a managed grant is held, never stopped.
+$relays->stopRelays('show-2041-main');
+
+$held = $relays->getManagedRelay($mid);
+$held->held();            // true
+$held->holdGeneration();  // the guard the resume must echo
+
+// A resume needs the intent of the CURRENT revision in full again. After an update
+// that is the updated intent; an older one is 409 managed_conflict. Plus the hold
+// generation just read.
+$relays->resumeManagedRelay($mid, ManagedResume::make(
+    'show-2041-main', '01J8ZC8XKWQ4M7T0K3PZ2B9RVN', SessionEpoch::fromInt(3),
+    '2026-08', KeyEpoch::fromInt(7), 1, 0, 'rtmps://live.example.com/app/made-up-key',
+    holdGeneration: $held->holdGeneration(),
+));
+
+// A retire ends one grant by its own id. It stays readable, and a second retire
+// answers the same state unchanged.
+$relays->retireManagedRelay($mid)->state();   // stop_pending, or stopped once the stop is proven
+```
+
+**The app must keep the intent of the latest successfully applied revision.** After
+an update, a resume must send the intent of the CURRENT revision, predecessor and
+destination included; an older one is `409 managed_conflict`. The readback has no
+destination, no `kid` and no key epoch, so a resume body cannot be assembled from the
+readback alone; the operator retains those out of band. A guard that no longer matches
+(a second hold, a newer revision, or a retired grant) is refused and writes nothing.
+How to keep it is in **What to persist.** below.
+
+**The codes:**
+
+| code | exception | when |
+|---|---|---|
+| `managed_conflict` | `ConflictException` | apply: the intent is neither an exact replay nor a valid successor (a stale revision, a wrong predecessor, a changed binding, or a write to a retired id). resume: the grant has no operator hold, is retired, or the re-sent intent, revision or hold generation does not match. |
+| `managed_target_unavailable` | `ConflictException` | apply and resume: the target is not live, its capture is closed or fenced, it moved, or its first attachment conflicts. |
+| `fleet_owned` | `FleetOwnedException` | apply: the target stream is owned by the fleet. |
+| `managed_tag_unavailable` | `UnavailableException` | apply and resume: the intent could not be tagged under the pinned or fresh key, so nothing was written. Retry once the key ring is repaired. |
+| `journal_unavailable` | `UnavailableException` | all four: the journal is not open on this node. |
+| `validation_failed` | `ValidationException` | `422`: the `{mid}` is outside the managed grammar, the destination outside the RTMPS grammar, an intent member absent, null or out of range, or the body carries an unknown field. |
+| `not_found` | `NotFoundException` | get, retire and resume: no such managed relay on this node. |
+
+A bad body is `400 bad_request` (apply and resume), over 1 MiB is `413
+payload_too_large`, a wrong `Content-Type` is `415 unsupported_media_type`, and a
+missing or wrong bearer is `401 unauthorized`.
+
+**What the package refuses before any request.** A negative session epoch or key epoch
+is refused earlier by `SessionEpoch::fromInt()` and `KeyEpoch::fromInt()` with
+`MalformedStreamKeyException`. An `{mid}` outside the managed grammar, and any intent
+whose stream, session or `kid` is blank, whose session epoch is 0, whose revision is
+not positive, whose predecessor or `hold_generation` is negative, or whose destination
+is outside the managed RTMPS grammar (`rtmps://` only, a parsable host, any written
+port 1 to 65535, a path of at least two non-empty segments, no user information, query
+string, fragment or control character), throw `InvalidConfigurationException` with
+fixed text that echoes no input. A key epoch of 0 is legal.
+
+**A node without `managed_relays.keys`** keeps running. `applyManagedRelay()` answers
+`503 managed_tag_unavailable` until a key is configured and the node is restarted.
+`getManagedRelay()` and `retireManagedRelay()` need no key.
+
+**The destination is a credential.** An RTMPS stream key rides in its path.
+`ManagedApply` and `ManagedResume` hold it wrapped in `SensitiveParameterValue`: an
+`(array)` cast, `var_export()`, `json_encode()` and Symfony VarDumper's `dump()` and
+`dd()` see nothing of it, and `var_dump()` and `print_r()` show `__debugInfo`, which
+is the redacted array. `serialize()` throws, so the intent cannot be queued, cached or
+put in a session, and there is no `__toString`, so an interpolation is an error.
+`toRedactedArray()` is the request body with the destination cut to scheme, host and
+port: use it for a log line or a recorded call (the package's exceptions carry neither
+form). `toArray()` holds the destination in full and is the request body: do not log
+or store it. Nothing on this path logs, records or persists an unredacted one. An
+exception from these four calls keeps the node's `code`, `request_id`, `milestone` and
+`details[].path`, and nothing else; the message is the package's own status and code
+sentence. A connection failure names the node only and keeps no previous exception,
+since Guzzle's holds the request with its token and body.
+
+**What to persist.** The object cannot be stored, so the app keeps its own copy of the
+values it passed to `ManagedApply::make()`: the stream, the session id, the session
+epoch, the `kid`, the key epoch, the revision, the predecessor and the destination.
+
+- The copy is of the latest successfully applied revision. Replace it after each
+  successful apply.
+- The destination is encrypted at rest. The other values can be plain.
+- Not the object, not `toArray()`, and not `toRedactedArray()`: the redacted array's
+  destination has lost its path, so `ManagedResume::make()` refuses it.
+- A resume is rebuilt from those values with `ManagedResume::make()`, plus the hold
+  generation just read from `getManagedRelay()`.
+
+```php
+use AlexHackney\Tmesis\Data\Relays\ManagedResume;
+use AlexHackney\Tmesis\Keys\KeyEpoch;
+use AlexHackney\Tmesis\Keys\SessionEpoch;
+use Illuminate\Support\Facades\Crypt;
+
+// Saved after each successful apply: the app's own copy, the destination encrypted.
+$saved = [
+    'stream' => 'show-2041-main',
+    'session_id' => '01J8ZC8XKWQ4M7T0K3PZ2B9RVN',
+    'epoch' => 3,                 // a plain integer, rebuilt with SessionEpoch::fromInt()
+    'kid' => '2026-08',
+    'key_epoch' => 7,             // a plain integer, rebuilt with KeyEpoch::fromInt()
+    'revision' => 1,
+    'predecessor' => 0,
+    'destination' => Crypt::encryptString('rtmps://live.example.com/app/made-up-key'),
+];
+
+// The resume: decrypt the destination, rebuild the epochs, and pass the hold
+// generation just read.
+$held = $relays->getManagedRelay($mid);
+
+$relays->resumeManagedRelay($mid, ManagedResume::make(
+    $saved['stream'], $saved['session_id'], SessionEpoch::fromInt($saved['epoch']),
+    $saved['kid'], KeyEpoch::fromInt($saved['key_epoch']),
+    $saved['revision'], $saved['predecessor'], Crypt::decryptString($saved['destination']),
+    holdGeneration: $held->holdGeneration(),
+));
+```
+
+Laravel's HTTP client events carry the destination URL and the node token to any
+listener the app registers, so whatever records those events records both.
+
+### The node's limits at `v0.13.0`
+
+- After a restart, or a crash during a publisher hold, a managed relay does not start sending
+  again by itself, even when the publisher returns. What survives depends on how the
+  node went down:
+  - A clean stop or restart (a deploy) keeps the grant, active and unretired, with no
+    leg. This is where the readback can say `active` while nothing is sent.
+  - A crash or kill while the publisher is connected retires the grant at boot. It
+    reads `stop_pending` until the stop is proven, then `stopped`. The only way back
+    is a new managed relay bound to the new capture.
+  - A crash while the publisher is away keeps the publisher hold and the grants only
+    when the publisher hold deadline had been recorded. Otherwise the grants are
+    retired.
+- A grant survives a publisher's return only when it comes back within the publisher
+  hold window with the same signed key the capture was first bound under. An expired
+  publisher hold or any other rejoin retires it.
+- `stopRelays()` puts an operator hold on every unretired managed grant on the stream,
+  durably; it does not retire them. Besides `retireManagedRelay()`, sealing the stream
+  also retires its grants (a stream delete, a fleet seal or drain, or a sealing node
+  drain). A retired grant refuses every update and resume and never sends again, while
+  staying readable. A publisher's return never lifts an operator hold.
+- Sending starts again only through an operator action, and only once the capture's
+  session is live on this node: the publisher's return alone starts nothing.
+  - An apply at a new revision starts a send again only for a grant with no operator
+    hold (unretired, same capture binding, the capture live and publishing on this
+    node under the grant's session). On a held grant the update is accepted, but the
+    operator hold stands and no leg is started. An identical apply does nothing.
+  - A held grant comes back only through resume, which needs that operator hold and the
+    capture's session live on this node. A `200` from resume does not promise a leg is
+    dialling: the reconcile runs detached and can complete with no target installed
+    when the capture has no live session, and the grant then stays durable with no
+    leg.
+- Managed relays are not cleared for cgroup v1 hosts at `v0.13.0`. Do not use them
+  on one.
+
+`Tmesis::fake()` keeps the grants too; [Managed relays, in a test](./testing.md#managed-relays-in-a-test)
+is the fake's side.
+
 # Preview grants
 
 Under `preview.access: granted` (tmesis `v0.6.0`) a WHEP monitor opens only from an
